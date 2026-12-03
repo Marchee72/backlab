@@ -142,3 +142,82 @@ def test_encabezados_faltantes_revierte_todo(db, tmp_path):
     wb.save(p)
     with pytest.raises(CommandError, match="encabezados"):
         importar(p)
+
+
+def _libro_con(tmp_path, facturas=(), pacientes=()):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "2026"
+    ws.append(CABECERA)
+    for f in facturas:
+        ws.append(f)
+    ps = wb.create_sheet("Listado de pac presentados")
+    for f in pacientes:
+        ps.append(f)
+    p = tmp_path / "x.xlsx"
+    wb.save(p)
+    return p
+
+
+def test_reajuste_antes_de_su_factura_se_aplica_y_es_idempotente(db, tmp_path):
+    p = _libro_con(tmp_path, [
+        [date(2026, 4, 1), "IAPOS", "5800  IAPOS", 70156, None, 160425, None, "REAJUSTO 18% 31-08"],
+        [date(2026, 4, 1), "IAPOS", "5800  IAPOS", 70156, 891250, 846687.5, None, "ABONO 95%"]])
+    salida = importar(p)
+    f = Factura.objects.get(numero="70156")
+    assert sorted(f.movimientos.values_list("tipo", flat=True)) == ["AJUSTE", "REAJUSTE"]
+    assert "Filas ignoradas: 0" in salida
+    importar(p)
+    assert Movimiento.objects.count() == 2
+
+
+def test_pacientes_repetidos_no_se_pierden_ni_se_duplican(db, tmp_path):
+    p = _libro_con(tmp_path, pacientes=[
+        ["PRESENTADO EN CTB 30/09"], ["OBRA SOCIAL", "PACIENTE"],
+        ["PAMI", "Fake Uno", 1], ["PAMI", "Fake Uno", 1]])
+    importar(p, pacientes=p)
+    assert PacientePresentado.objects.count() == 2
+    importar(p, pacientes=p)
+    assert PacientePresentado.objects.count() == 2
+
+
+def test_reajustes_identicos_repetidos_se_conservan(db, tmp_path):
+    fila = [date(2026, 4, 1), "IAPOS", "5800  IAPOS", 70156, None, 100, None, "REAJUSTO"]
+    p = _libro_con(tmp_path, [[date(2026, 4, 1), "IAPOS", "5800  IAPOS", 70156, 1000, None, None, None], fila, fila])
+    importar(p)
+    importar(p)
+    assert Movimiento.objects.filter(tipo="REAJUSTE").count() == 2
+
+
+def test_filas_malas_se_informan_sin_explotar_ni_dejar_huerfanos(db, tmp_path):
+    p = _libro_con(tmp_path, [
+        ["no es fecha", "ZZ", "99555  ZETA", 70800, 100, None, None, None],
+        [date(2026, 4, 1), "ZZ", "99556  ZETA", 70801, 100, "0,00", None, None],
+        [date(2026, 4, 1), "ZZ", "99557  ZETA", 70802, None, None, None, None]],
+        pacientes=[["PRESENTADO EN CTB 31/02"], ["PAMI", "Fake Dos", 1]])
+    salida = importar(p, pacientes=p)
+    assert not ObraSocial.objects.filter(codigo="99555").exists()
+    assert Factura.objects.filter(numero="70801").exists() and not Movimiento.objects.exists()
+    for esperado in ("hoja 2026 fila 2", "hoja 2026 fila 4", "Listado de pac presentados fila 1",
+                     "Listado de pac presentados fila 2"):
+        assert esperado in salida
+
+
+def test_txt_con_cancelado_se_cuenta_y_observaciones_por_linea(db, tmp_path):
+    os_ = ObraSocial.objects.get(codigo="60000")
+    Factura.objects.create(
+        numero="70543", profesional_codigo=PROF, profesional_nombre="X", obra_social=os_, periodo=date(2026, 9, 1),
+        total=Decimal("100"), a_cargo_afiliado=0, a_cargo_mutual=Decimal("100"), fecha_recepcion=date(2026, 9, 5),
+        observaciones="abono el 64% parcial")
+    p = _libro_con(tmp_path, [[date(2026, 9, 1), "PAMI", "60000  PAMI", 70543, 100, 64, None, "abono el 64%"]])
+    assert "1 facturas ya cargadas: no se cargó el cancelado" in importar(p)
+    assert Factura.objects.get(numero="70543").observaciones.splitlines() == ["abono el 64% parcial", "abono el 64%"]
+
+
+def test_hoja_sin_anio_exige_anio(db, tmp_path):
+    p = _libro_con(tmp_path)
+    p2 = openpyxl.load_workbook(p)
+    p2["2026"].title = "Hoja1"
+    p2.save(p)
+    with pytest.raises(CommandError, match="--anio"):
+        importar(p, hoja="Hoja1")

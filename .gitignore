@@ -1,0 +1,8 @@
+.venv/
+db.sqlite3
+__pycache__/
+staticfiles/
+.superpowers/
+# datos reales de pacientes y facturación (Ley 25.326): se leen del disco, nunca se versionan
+assets/
+media/

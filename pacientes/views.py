@@ -159,7 +159,8 @@ def cargar_derivaciones(request):
 @require_POST
 def asignar_derivacion(request, pk):
     d = get_object_or_404(Derivacion, pk=pk)
-    p = PacientePresentado.objects.filter(pk=request.POST.get("paciente_id") or 0).first()
+    pid = request.POST.get("paciente_id", "")
+    p = PacientePresentado.objects.filter(pk=pid).first() if pid.isdigit() else None
     if p is None:
         messages.error(request, "Elegí un paciente de la lista.")
     else:

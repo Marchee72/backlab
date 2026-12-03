@@ -169,7 +169,7 @@ def test_asignar_id_inexistente_no_cambia_nada(db):
     r = _login().post(reverse("pacientes:asignar_derivacion", args=[d.pk]), {"paciente_id": 999999}, follow=True)
     d.refresh_from_db()
     assert d.paciente_id is None and Diferencia.objects.get(clave=f"DERIVSINPAC:{d.id}:").estado == "PENDIENTE"
-    assert "paciente" in r.content.decode().lower()
+    assert "Elegí un paciente de la lista." in [str(m) for m in r.context["messages"]]
 
 
 def test_asignar_anonimo_redirige(db):
@@ -181,10 +181,26 @@ def test_asignar_anonimo_redirige(db):
 
 
 def test_listado_ofrece_select_de_pacientes_con_fecha(os_prueba):
-    _deriv(100, codigo="")
-    _paciente(os_prueba)
+    _deriv(100, codigo="")  # fecha de la derivación: 03/12/2026
+    pres = Presentacion.objects.create(fecha=date(2026, 5, 7))
+    p = PacientePresentado.objects.create(presentacion=pres, obra_social=os_prueba, nombre="MUÑOZ, JOSÉ")
     html = _login().get(reverse("pacientes:derivaciones"), {"q": "munoz"}).content.decode()
-    assert 'name="paciente_id"' in html and "03/12/2026" in html
+    assert f'<option value="{p.pk}">MUÑOZ, JOSÉ (07/05/2026)</option>' in html
+
+
+def test_asignar_id_no_numerico_no_explota(db):
+    d = _deriv(_precio_urocultivo())
+    r = _login().post(reverse("pacientes:asignar_derivacion", args=[d.pk]), {"paciente_id": "abc"}, follow=True)
+    d.refresh_from_db()
+    assert r.status_code == 200 and d.paciente_id is None
+    assert "Elegí un paciente de la lista." in [str(m) for m in r.context["messages"]]
+
+
+def test_fecha_exacta_del_nomenclador_usa_esa_version(os_prueba):
+    _dos_nomencladores()
+    dif = _dif_zz1(date(2030, 6, 1), "200", os_prueba)  # exactamente el nuevo (200): sin diferencia
+    assert dif is None
+    assert _dif_zz1(date(2030, 1, 1), "100", os_prueba) is None  # exactamente el viejo (100)
 
 
 def _dos_nomencladores():
@@ -244,4 +260,5 @@ def test_costo_por_paciente_agrupa_por_nombre_normalizado(os_prueba):
     _deriv(100, _paciente(os_prueba, "MUÑOZ, JOSÉ"), codigo="")
     _deriv(50, _paciente(os_prueba, "munoz jose"), codigo="")
     r = _login().get(reverse("pacientes:derivaciones"))
-    assert len(r.context["por_paciente"]) == 1 and r.context["por_paciente"][0][1] == Decimal("150.00")
+    primera = r.context["derivaciones"][0].paciente.nombre  # la lista va de la más nueva a la más vieja
+    assert r.context["por_paciente"] == [(primera, Decimal("150.00"))] and primera == "munoz jose"

@@ -16,21 +16,23 @@ body {
   margin: 0; background: var(--papel); color: var(--noche);
   font: 14px/1.5 var(--fuente); font-variant-numeric: tabular-nums;
 }
-a { color: var(--accion); }
+a { color: var(--accion); text-underline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--accion) 20%, var(--papel)); color: var(--noche); }
+input, select, textarea { accent-color: var(--accion); }
 :focus-visible { outline: 3px solid var(--accion); outline-offset: 2px; }
 .membrete :focus-visible { outline-color: #fff; }
 
 /* membrete */
 .membrete {
   background: var(--noche); color: #fff; min-height: 64px;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 32px; position: relative;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 8px 32px; position: relative;
 }
 .marca { display: flex; align-items: center; gap: 14px; }
 .logo { width: 40px; height: 40px; object-fit: contain; background: var(--papel); padding: 4px; }
 .logo-iniciales { display: grid; place-items: center; font-weight: 800; font-size: 17px; color: var(--noche); }
 .nombre b { display: block; font-size: 16px; line-height: 1.2; }
 .nombre span { font-size: 12px; color: #C9D6E3; }
-.menu { display: flex; flex-wrap: wrap; gap: 0 2px; margin-left: 24px; }
+.menu { display: flex; flex-wrap: wrap; gap: 4px 2px; margin-left: 24px; }
 .menu a { color: #fff; padding: 8px 12px; font-weight: 500; text-decoration: none; border-bottom: 2px solid transparent; }
 .menu a:hover { border-bottom-color: #C9D6E3; }
 .menu a.on { font-weight: 700; border-bottom-color: #fff; }
@@ -88,7 +90,11 @@ td { padding: 8px; border-bottom: 1px solid var(--renglon); }
 }
 
 /* avisos, subida y vista previa */
-.mensaje { border-left: 4px solid var(--cobrado); background: var(--renglon); padding: 8px 12px; margin: 0 0 16px; }
+.mensaje {
+  background: color-mix(in srgb, var(--cobrado) 7%, var(--papel)); border: 1px solid color-mix(in srgb, var(--cobrado) 35%, var(--papel));
+  padding: 8px 12px; margin: 0 0 16px;
+}
+.mensaje.error { background: color-mix(in srgb, var(--vencido) 7%, var(--papel)); border-color: color-mix(in srgb, var(--vencido) 35%, var(--papel)); }
 .subida { display: grid; gap: 10px; max-width: 520px; }
 .subida input[type=file] { font: inherit; max-width: 100%; }
 .tarjeta { border: 1px solid var(--regla); padding: 14px 16px; margin: 0 0 16px; }
@@ -128,3 +134,92 @@ tr.vencida td { background: color-mix(in srgb, var(--vencido) 8%, var(--papel));
 details.ver-datos { margin: 0 0 24px; }
 details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--accion); padding: 6px 0; }
 @media (max-width: 600px) { .grafico { height: 260px; } }
+
+/* inicio: receta a la izquierda, signos vitales del mes a la derecha */
+.pagina-inicio { padding: 0; }
+.pagina-inicio > .mensaje { margin: 16px 32px 0; }
+.inicio { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
+.receta {
+  border-right: 1px solid var(--regla); padding: 26px 34px 32px;
+  background: repeating-linear-gradient(var(--papel) 0 33px, var(--renglon) 33px 34px);
+}
+.receta .fecha { margin: 4px 0 18px; }
+.hoy > summary { display: none; }
+.indicaciones { list-style: none; counter-reset: i; margin: 0; padding: 0; }
+.indicaciones li {
+  counter-increment: i; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px;
+  min-height: 68px; align-items: start; padding: 8px 0 10px;
+}
+.indicaciones li::before { content: counter(i) ")"; font-weight: 700; color: var(--tinta-suave); }
+.indicaciones b { display: block; font-size: 15px; line-height: 1.35; text-wrap: balance; }
+.indicaciones .nota { display: block; }
+.indicaciones .monto { font-weight: 700; text-align: right; white-space: nowrap; }
+.accion { display: inline-block; margin-top: 4px; font-weight: 600; font-size: 13px; text-decoration: none; }
+.accion:hover, .ver-todas a:hover { text-decoration: underline; }
+.ver-todas { margin: 4px 0 0 38px; font-weight: 600; }
+.ver-todas a { text-decoration: none; }
+.firma { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-top: 28px; font-size: 12.5px; }
+.firma .sello { text-transform: uppercase; }
+.firma .nota { font-size: 12.5px; }
+.sello-verde { border-color: var(--cobrado); color: var(--cobrado); }
+
+.lado {
+  padding: 26px 34px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px 28px;
+  grid-template-areas: "mes mes" "cobro pago" "deuda deuda"; align-content: start;
+}
+.bloque-mes { grid-area: mes; } .bloque-cobro { grid-area: cobro; } .bloque-pago { grid-area: pago; } .bloque-deuda { grid-area: deuda; }
+.lado h2.etiqueta, .debajo h2.etiqueta { margin: 0 0 6px; }
+.lado p, .debajo p { margin: 0; }
+.cifras-mes {
+  display: grid; grid-template-columns: minmax(max-content, 1.3fr) 1fr 1fr; gap: 28px;
+  border-bottom: 1px solid var(--regla); padding-bottom: 18px;
+}
+.cifras-mes .nota { margin-top: 2px; }
+.cifras-mes .cifra-grande, .cifras-mes .cifra-media { white-space: nowrap; }
+.elegir-mes { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin: 10px 0 0; font-size: 13px; color: var(--tinta-suave); }
+.elegir-mes input { font: inherit; padding: 4px 8px; border: 1px solid var(--regla); background: #fff; color: var(--noche); }
+.grafico.grafico-meses { height: 220px; margin-bottom: 4px; }
+.grafico.grafico-segmentos { height: 76px; margin: 12px 0 0; }
+.grafico.grafico-os { height: calc(var(--barras, 6) * 34px + 40px); }
+.lado details.ver-datos, .debajo details.ver-datos { margin: 0 0 12px; }
+.bloque-cobro tr.neto td { border-bottom: 0; }
+.lado td.derecha { white-space: nowrap; }
+.estado-parcial {
+  display: inline-block; color: var(--sello); font-weight: 700; font-size: 12px; letter-spacing: .5px;
+  border: 1.5px solid var(--sello); padding: 2px 8px; text-transform: uppercase; white-space: nowrap;
+}
+.debajo {
+  border-top: 1px solid var(--regla); padding: 26px 34px 40px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px;
+}
+
+/* inicio en el celular: (1) la línea de hoy, (2) el mes, (3) el recibo, (4) la deuda */
+@media (max-width: 1100px) {
+  .inicio { grid-template-columns: minmax(0, 1fr); }
+  .receta { border-right: 0; border-bottom: 1px solid var(--regla); }
+  .debajo { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .receta { padding: 16px; background: var(--papel); }
+  .receta h1, .receta .fecha {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .hoy > summary {
+    display: list-item; cursor: pointer; font-weight: 700; font-size: 16px; color: var(--accion); padding: 8px 0;
+  }
+  .hoy[open] > summary { margin-bottom: 8px; }
+  .indicaciones li { grid-template-columns: 22px minmax(0, 1fr); border-bottom: 1px solid var(--renglon); }
+  .indicaciones .monto { grid-column: 2; text-align: left; }
+  .accion { padding: 6px 0; }
+  .ver-todas { margin-left: 32px; }
+  .firma { margin-top: 12px; }
+  .lado { padding: 20px 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "mes" "cobro" "deuda" "pago"; }
+  .cifras-mes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 12px; }
+  .cifras-mes > :first-child { grid-column: 1 / -1; }
+  .cifras-mes .cifra-media { font-size: clamp(15px, 4.5vw, 20px); }
+  .grafico.grafico-meses { height: 200px; }
+  .grafico.grafico-segmentos { height: 100px; }
+  .firma .nota { display: none; } /* el último cambio está abajo, en «Últimos cambios» */
+  .elegir-mes { justify-content: flex-start; }
+  .debajo { padding: 20px 16px 32px; }
+}

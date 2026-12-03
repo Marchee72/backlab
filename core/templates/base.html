@@ -37,8 +37,8 @@
   </form>
   {% endif %}
 </header>
-<main class="pagina">
-{% for m in messages %}<p class="mensaje" role="status">{{ m }}</p>{% endfor %}{% block contenido %}{% endblock %}</main>
+<main class="pagina{% block clase_pagina %}{% endblock %}">
+{% for m in messages %}<p class="mensaje{% if m.tags %} {{ m.tags }}{% endif %}" role="status">{{ m }}</p>{% endfor %}{% block contenido %}{% endblock %}</main>
 {% block scripts %}{% endblock %}
 </body>
 </html>

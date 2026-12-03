@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Cargar derivaciones{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Cargar derivaciones</h1>
+<div class="acciones"><a href="{% url 'pacientes:derivaciones' %}">Volver a derivaciones</a></div>
+<form class="filtros" method="get">
+  <label>Buscar paciente presentado <input type="search" name="q" value="{{ q }}" placeholder="Nombre, sin tildes ni puntos"></label>
+  <button class="boton" type="submit">Buscar</button>
+  <span class="nota">{{ n_pacientes }} pacientes para elegir{% if not q %} (los más recientes){% endif %}.</span>
+</form>
+<form class="formulario ancho" method="post" action="?q={{ q|urlencode }}">{% csrf_token %}
+  {{ doc.non_field_errors }}
+  {% for f in doc %}<label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{{ f.errors }}{% endfor %}
+  {{ filas.management_form }}{{ filas.non_form_errors }}
+  <div class="tabla-scroll"><table>
+    <thead><tr><th>Paciente</th><th>Análisis</th><th>Código Turner</th><th>Importe</th><th>Incluye IVA</th></tr></thead>
+    <tbody>{% for f in filas %}<tr>
+      <td>{{ f.paciente }}{{ f.paciente.errors }}</td><td>{{ f.analisis }}{{ f.analisis.errors }}</td><td>{{ f.codigo_turner }}</td>
+      <td><input type="text" name="{{ f.importe.html_name }}" value="{{ f.importe.value|default:'' }}" inputmode="decimal" placeholder="1.234,56" aria-label="Importe">{{ f.importe.errors }}</td>
+      <td>{{ f.incluye_iva }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div><button class="boton" type="submit">Guardar documento</button></div>
+</form>
+{% endblock %}

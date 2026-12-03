@@ -17,7 +17,7 @@ ESTADOS_DEFECTO = ["PENDIENTE", "RECLAMADA"]
 def diferencias(request):
     g = request.GET
     estados = [e for e in g.getlist("estado") if e in dict(Diferencia.ESTADOS)] or ESTADOS_DEFECTO
-    qs = Diferencia.objects.select_related("factura__obra_social", "recibo", "paciente").filter(estado__in=estados)
+    qs = Diferencia.objects.select_related("factura__obra_social", "recibo", "paciente", "derivacion").filter(estado__in=estados)
     if g.get("tipo") in dict(Diferencia.TIPOS):
         qs = qs.filter(tipo=g["tipo"])
     if g.get("obra"):

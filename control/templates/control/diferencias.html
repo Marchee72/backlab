@@ -23,7 +23,7 @@
     <td>{{ d.tipo }}</td><td>{{ d.descripcion }}</td><td class="derecha">{% if d.monto is not None %}{{ d.monto|pesos }}{% endif %}</td>
     <td>{% if d.factura %}<a href="{% url 'cobranza:factura' d.factura.pk %}">Factura {{ d.factura.numero }}</a> · {{ d.factura.obra_social.nombre }}{% endif %}
         {% if d.recibo %}{% if d.factura %}<br>{% endif %}Recibo {{ d.recibo.numero }} ({{ d.recibo.fecha|date:"d/m/Y" }}){% endif %}</td>
-    <td>{% if d.paciente %}<a href="{% url 'pacientes:detalle' d.paciente.presentacion_id %}">{{ d.paciente.nombre }}</a>{% endif %}</td>
+    <td>{% if d.paciente %}<a href="{% url 'pacientes:detalle' d.paciente.presentacion_id %}">{{ d.paciente.nombre }}</a>{% endif %}{% if d.derivacion %}<a href="{% url 'pacientes:derivaciones' %}?mes={{ d.derivacion.fecha|date:'Y-m' }}">Derivación {{ d.derivacion.documento }}</a>{% endif %}</td>
     <td>{{ d.detectada|date:"d/m/Y" }}</td>
     <td>{% if d.fecha_limite_reclamo %}{{ d.fecha_limite_reclamo|date:"d/m/Y" }}
       {% if d.alerta == "vencida" %}<br><b class="plazo-vencida">Vencida hace {% widthratio d.dias -1 1 %} días</b>

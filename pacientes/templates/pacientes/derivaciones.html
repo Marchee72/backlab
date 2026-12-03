@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Derivaciones{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Derivaciones</h1>
+<p class="nota">Análisis derivados a Turner, CIBIC u otros laboratorios, con el importe sin IVA que se controla contra el nomenclador.</p>
+<form class="filtros" method="get">
+  <label>Mes <input type="month" name="mes" value="{{ mes }}"></label>
+  <label>Laboratorio <select name="laboratorio"><option value="">Todos</option>
+    {% for k, v in laboratorios %}<option value="{{ k }}"{% if lab == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <button class="boton" type="submit">Filtrar</button>
+  <a href="{% url 'pacientes:cargar_derivaciones' %}">Cargar documento</a>
+</form>
+{% if derivaciones %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha</th><th>Laboratorio</th><th>Documento</th><th>Paciente</th><th>Análisis</th><th>Código</th><th class="derecha">Importe</th><th class="derecha">Sin IVA</th></tr></thead>
+  <tbody>{% for d in derivaciones %}
+  <tr id="d{{ d.pk }}"><td>{{ d.fecha|date:"d/m/Y" }}</td><td>{{ d.get_laboratorio_display }}</td><td>{{ d.documento }}</td>
+    <td>{% if d.paciente %}{{ d.paciente.nombre }}{% else %}
+      <form class="cambio" method="post" action="{% url 'pacientes:asignar_derivacion' d.pk %}">{% csrf_token %}
+        <input name="q" aria-label="Nombre del paciente" placeholder="Nombre del paciente" required>
+        <button class="boton" type="submit">Asignar</button></form>{% endif %}</td>
+    <td>{{ d.analisis }}</td><td>{{ d.codigo_turner }}</td>
+    <td class="derecha">{{ d.importe|pesos }}{% if d.incluye_iva %}<br><span class="nota">con IVA</span>{% endif %}</td>
+    <td class="derecha">{{ d.importe_sin_iva|pesos }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+<h2 class="etiqueta">Costo por paciente (sin IVA)</h2>
+<div class="tabla-scroll"><table>
+  <thead><tr><th>Paciente</th><th class="derecha">Costo</th></tr></thead>
+  <tbody>{% for nombre, total in por_paciente %}<tr><td>{{ nombre|default:"Sin paciente" }}</td><td class="derecha">{{ total|pesos }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<h2 class="etiqueta">Costo por mes (sin IVA)</h2>
+<div class="tabla-scroll"><table>
+  <thead><tr><th>Mes</th><th class="derecha">Costo</th></tr></thead>
+  <tbody>{% for m, total in por_mes %}<tr><td>{{ m }}</td><td class="derecha">{{ total|pesos }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="nota">No hay derivaciones con estos filtros.</p>{% endif %}
+{% endblock %}

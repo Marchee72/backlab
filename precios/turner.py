@@ -22,6 +22,14 @@ class Costo:
     aproximado: bool
 
 
+def nomenclador_vigente(fecha: date) -> tuple[NomencladorTurner | None, bool]:
+    """(nomenclador vigente a `fecha`, aproximado). Antes del primero se usa el más antiguo, aproximado."""
+    n = NomencladorTurner.objects.filter(fecha__lte=fecha).first()  # orden por defecto: el más nuevo
+    if n is not None:
+        return n, False
+    return NomencladorTurner.objects.last(), True
+
+
 def costo_turner(codigo_factura: str, fecha: date) -> Costo:
     """Costo de derivar el código de factura (4 dígitos, ej. "0005") con el nomenclador vigente a `fecha`."""
     if not re.fullmatch(r'\d{4}', codigo_factura):
@@ -29,10 +37,7 @@ def costo_turner(codigo_factura: str, fecha: date) -> Costo:
     relacion = RelacionTurner.objects.filter(codigo_factura=codigo_factura).first()
     if relacion and not relacion.codigo_turner and relacion.costo_estimado is not None:
         return Costo(relacion.costo_estimado, 'ESTIMADO', '', False)  # importe cargado a mano
-    n = NomencladorTurner.objects.filter(fecha__lte=fecha).first()  # orden por defecto: el más nuevo
-    aproximado = n is None
-    if n is None:  # fecha anterior al primer nomenclador: se usa el más antiguo, marcado como aproximado
-        n = NomencladorTurner.objects.last()
+    n, aproximado = nomenclador_vigente(fecha)
     if n is None:
         return Costo(None, 'SIN_COSTO', '', False)
     items = n.items.order_by('orden')  # ABASEAR y ABASE comparten NBU: gana el primero del PDF

@@ -20,7 +20,7 @@ class Diferencia(models.Model):
     prestacion = models.ForeignKey("cobranza.Prestacion", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     recibo = models.ForeignKey("cobranza.Recibo", null=True, blank=True, on_delete=models.CASCADE, related_name="diferencias")
     paciente = models.ForeignKey("pacientes.PacientePresentado", null=True, blank=True, on_delete=models.SET_NULL, related_name="diferencias")
-    # Task 15 agrega derivacion (con su migración).
+    derivacion = models.ForeignKey("pacientes.Derivacion", null=True, blank=True, on_delete=models.SET_NULL, related_name="diferencias")
 
     class Meta:
         verbose_name_plural = "diferencias"

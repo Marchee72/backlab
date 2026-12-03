@@ -18,11 +18,12 @@ body {
 }
 a { color: var(--accion); }
 :focus-visible { outline: 3px solid var(--accion); outline-offset: 2px; }
+.membrete :focus-visible { outline-color: #fff; }
 
 /* membrete */
 .membrete {
   background: var(--noche); color: #fff; min-height: 64px;
-  display: flex; align-items: center; gap: 20px; padding: 0 32px; position: relative;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 32px; position: relative;
 }
 .marca { display: flex; align-items: center; gap: 14px; }
 .logo { width: 40px; height: 40px; object-fit: contain; background: var(--papel); padding: 4px; }

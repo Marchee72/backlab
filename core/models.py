@@ -19,6 +19,9 @@ class ConfiguracionLaboratorio(models.Model):
     def actual(cls):
         return cls.objects.get_or_create(pk=1)[0]
 
-    @property
-    def tiene_logo(self):
-        return bool(self.logo_tipo)
+    tiene_logo = False  # lo fija el context processor
+
+    @classmethod
+    def con_logo(cls):
+        """Fila con logo cargado: misma condición para /logo y para la cabecera."""
+        return cls.objects.filter(pk=1).exclude(logo__isnull=True).exclude(logo=b"")

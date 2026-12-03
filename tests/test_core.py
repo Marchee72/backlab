@@ -30,6 +30,16 @@ def test_logo_configurable(admin_client, db):
     assert "Laboratorio MB" in html and 'src="/logo"' in html
 
 
+def test_logo_publico_para_el_login(client, db):
+    assert client.get("/logo").status_code == 404
+    c = ConfiguracionLaboratorio.actual()
+    c.logo, c.logo_tipo = b"<svg xmlns='http://www.w3.org/2000/svg'/>", "image/svg+xml"
+    c.save()
+    r = client.get("/logo")
+    assert r.status_code == 200 and r["X-Content-Type-Options"] == "nosniff"
+    assert 'src="/logo"' in client.get("/accounts/login/").content.decode()
+
+
 def test_login_publico(client, db):
     assert client.get("/accounts/login/").status_code == 200
 

@@ -2,17 +2,21 @@ from datetime import date
 from decimal import Decimal as D
 from pathlib import Path
 
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from precios.models import ExcepcionUB, ObraSocial, ValorUB, VersionNBU
+from precios.lectores.turner_pdf import leer_turner_pdf
+from precios.models import ExcepcionUB, NomencladorTurner, ObraSocial, ValorUB, VersionNBU
+from precios.turner import cargar_turner as crear_nomenclador, crear_relacion_perfil_lipidico
 
 PDFS = [  # (versión, PDF)
     ('2012', 'N.B.U.-_Version_2.012.pdf'),
     ('2016', 'NBU-Version-2012-Act.-2016.pdf'),
     ('2023', 'NBU2012 ACT. 2023.pdf'),
 ]
+TURNER_PDF = 'Nomenclador_LaboratorioTurner.pdf'
 D26 = date(2026, 1, 1)
 # (codigo, nombre, grupo, versión, regla, [(valor, desde)])
 OBRAS_SOCIALES = [
@@ -40,11 +44,15 @@ class Command(BaseCommand):
     help = 'Carga las versiones NBU, obras sociales, valores U.B. y excepciones iniciales (idempotente).'
 
     def add_arguments(self, parser):
-        parser.add_argument('--assets', default='assets', help='carpeta con los PDF del NBU')
+        parser.add_argument('--assets', default=str(settings.BASE_DIR / 'assets'), help='carpeta con los PDF del NBU y de Turner')
 
-    def handle(self, assets='assets', **opciones):
+    def handle(self, assets=None, **opciones):
+        assets = Path(assets or settings.BASE_DIR / 'assets')
         for nombre, pdf in PDFS:
-            call_command('cargar_nbu', nombre, str(Path(assets) / pdf), stdout=self.stdout)
+            # una versión que ya tiene prácticas no se vuelve a sincronizar: pisaría lo que el laboratorio editó
+            if VersionNBU.objects.filter(nombre=nombre, practicas__isnull=False).exists():
+                continue
+            call_command('cargar_nbu', nombre, str(assets / pdf), stdout=self.stdout)
         with transaction.atomic():
             base = VersionNBU.objects.get(nombre='2023')
             VersionNBU.objects.get_or_create(nombre='2024', defaults={'base': base})
@@ -59,4 +67,14 @@ class Command(BaseCommand):
                 ExcepcionUB.objects.get_or_create(
                     obra_social=ObraSocial.objects.get(codigo=codigo), codigo_nbu=codigo_nbu, desde=D26,
                     defaults={'ub': ub, 'nota': nota})
+        self.cargar_turner(assets / TURNER_PDF)
         self.stdout.write('Datos iniciales cargados')
+
+    def cargar_turner(self, ruta):
+        contenido = ruta.read_bytes()
+        leido = leer_turner_pdf(contenido)
+        fecha = leido[0]
+        with transaction.atomic():
+            # un nomenclador de esa fecha que ya existe no se toca; la relación 8298 solo se crea si falta
+            n = NomencladorTurner.objects.filter(fecha=fecha).first() or crear_nomenclador(contenido, leido=leido)[0]
+            crear_relacion_perfil_lipidico(n)

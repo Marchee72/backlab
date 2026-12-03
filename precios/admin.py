@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
 
-from .models import ExcepcionUB, ObraSocial, PracticaNBU, ValorUB, VersionNBU
+from .models import ExcepcionUB, ItemTurner, NomencladorTurner, ObraSocial, PracticaNBU, RelacionTurner, ValorUB, VersionNBU
 
 
 @admin.register(VersionNBU)
@@ -43,3 +43,21 @@ class ValorUBAdmin(SimpleHistoryAdmin):
 class ExcepcionUBAdmin(SimpleHistoryAdmin):
     list_display = ('obra_social', 'codigo_nbu', 'ub', 'precio_fijo', 'desde')
     search_fields = ('codigo_nbu',)
+
+
+@admin.register(RelacionTurner)
+class RelacionTurnerAdmin(SimpleHistoryAdmin):
+    list_display = ('codigo_factura', 'codigo_turner', 'costo_estimado', 'nota')
+    search_fields = ('codigo_factura', 'codigo_turner')
+
+
+@admin.register(NomencladorTurner)
+class NomencladorTurnerAdmin(admin.ModelAdmin):
+    list_display = ('fecha', 'archivo')
+
+
+@admin.register(ItemTurner)
+class ItemTurnerAdmin(admin.ModelAdmin):
+    list_display = ('codigo', 'analisis', 'precio', 'nbu', 'nomenclador')
+    list_filter = ('nomenclador',)
+    search_fields = ('codigo', 'analisis', 'nbu')

@@ -28,6 +28,7 @@
     <a href="#">Derivaciones</a>
     <a href="#">Métricas</a>
     <a href="#">Presupuesto</a>
+    <a href="{% url 'precios:subir_turner' %}"{% if request.resolver_match.app_name == 'precios' %} class="on" aria-current="page"{% endif %}>Turner</a>
     <a href="/admin/">Configuración</a>
     {% endwith %}
   </nav>

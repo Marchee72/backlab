@@ -4,7 +4,7 @@ import pytest
 from django.core.management import call_command
 
 from cobranza.lectores.factura_txt import leer_factura_txt
-from precios.models import ExcepcionUB, ObraSocial, ValorUB, VersionNBU
+from precios.models import ExcepcionUB, ObraSocial, PracticaNBU, ValorUB, VersionNBU
 from precios.servicios import precio_esperado
 
 from tests.conftest import leer_asset
@@ -28,3 +28,16 @@ def test_es_idempotente(db):
     assert ObraSocial.objects.count() == 9 and ExcepcionUB.objects.count() == 4
     assert ValorUB.objects.count() == 9
     assert VersionNBU.objects.get(nombre="2024").base.nombre == "2023"
+
+
+def test_segunda_corrida_no_pisa_ediciones_del_laboratorio(db):
+    p = PracticaNBU.objects.filter(version__nombre="2016").order_by("codigo").first()
+    p.ub = Decimal("99.9999")
+    p.save()
+    call_command("cargar_datos_iniciales")
+    assert PracticaNBU.objects.get(pk=p.pk).ub == Decimal("99.9999")
+
+
+def test_assets_por_defecto_no_depende_del_directorio_actual(db, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # con "assets" relativo esto fallaría al buscar los PDF
+    call_command("cargar_datos_iniciales")

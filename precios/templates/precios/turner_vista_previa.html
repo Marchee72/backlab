@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Vista previa del nomenclador Turner{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Vista previa</h1>
+<p class="nota">Todavía no se guardó nada. Revisá y confirmá.</p>
+<section class="tarjeta">
+  <h2>Nomenclador del {{ fecha|date:"d/m/Y" }}</h2>
+  <p class="cifra-media">{{ filas|length }} análisis</p>
+  {% if anterior %}
+  <p class="nota">Comparado con el del {{ anterior.fecha|date:"d/m/Y" }} (por código): {{ n_cambiaron }} precios cambiaron, {{ n_nuevos }} códigos nuevos, {{ n_ausentes }} ausentes.</p>
+  {% else %}
+  <p class="nota">No hay un nomenclador anterior para comparar.</p>
+  {% endif %}
+  {% if existente %}<p class="aviso">Ya estaba cargado el nomenclador de esta fecha; confirmar no cambia nada.</p>{% endif %}
+</section>
+
+{% if no_reconocidas %}
+<section class="tarjeta">
+  <h2>Renglones no reconocidos ({{ no_reconocidas|length }})</h2>
+  <p class="nota">No se cargan. Si falta un análisis que necesitás, avisá antes de confirmar.</p>
+  <ul class="lista-sobria">{% for r in no_reconocidas %}<li>{{ r }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if cambiaron %}
+<section class="tarjeta">
+  <h2>Precios que cambiaron ({{ n_cambiaron }})</h2>
+  {% if n_cambiaron > cambiaron|length %}<p class="nota">Se muestran los primeros {{ cambiaron|length }}.</p>{% endif %}
+  <div class="tabla-scroll"><table>
+    <thead><tr><th>Código</th><th>Análisis</th><th class="derecha">Antes</th><th class="derecha">Ahora</th></tr></thead>
+    <tbody>{% for c in cambiaron %}<tr><td>{{ c.codigo }}</td><td>{{ c.analisis }}</td><td class="derecha">{{ c.antes|pesos }}</td><td class="derecha">{{ c.ahora|pesos }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if nuevos_lista %}
+<section class="tarjeta">
+  <h2>Códigos nuevos ({{ n_nuevos }})</h2>
+  {% if n_nuevos > nuevos_lista|length %}<p class="nota">Se muestran los primeros {{ nuevos_lista|length }}.</p>{% endif %}
+  <div class="tabla-scroll"><table>
+    <thead><tr><th>Código</th><th>Análisis</th><th class="derecha">Precio</th></tr></thead>
+    <tbody>{% for f in nuevos_lista %}<tr><td>{{ f.codigo }}</td><td>{{ f.analisis }}</td><td class="derecha">{{ f.precio|pesos }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if ausentes_lista %}
+<section class="tarjeta">
+  <h2>Códigos ausentes ({{ n_ausentes }})</h2>
+  <p class="nota">Estaban en el anterior y ya no figuran.{% if n_ausentes > ausentes_lista|length %} Se muestran los primeros {{ ausentes_lista|length }}.{% endif %}</p>
+  <div class="tabla-scroll"><table>
+    <thead><tr><th>Código</th><th>Análisis</th><th class="derecha">Precio</th></tr></thead>
+    <tbody>{% for i in ausentes_lista %}<tr><td>{{ i.codigo }}</td><td>{{ i.analisis }}</td><td class="derecha">{{ i.precio|pesos }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<form method="post" action="{% url 'precios:confirmar_turner' %}">{% csrf_token %}
+  <input type="hidden" name="archivo" value="{{ archivo.id }}">
+  <div class="acciones">
+    <button class="boton" type="submit">Confirmar</button>
+    <a href="{% url 'precios:subir_turner' %}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

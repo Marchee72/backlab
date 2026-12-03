@@ -90,3 +90,56 @@ class ExcepcionUB(models.Model):
 
     def __str__(self):
         return f'{self.obra_social_id} {self.codigo_nbu}'
+
+
+class NomencladorTurner(models.Model):
+    """Una versión del nomenclador de aranceles del laboratorio de derivación (Turner), fechada."""
+
+    fecha = models.DateField(unique=True)
+    archivo = models.ForeignKey('core.ArchivoSubido', null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        verbose_name = 'nomenclador Turner'
+        verbose_name_plural = 'nomencladores Turner'
+        ordering = ['-fecha']
+
+    def __str__(self):
+        return f'Turner {self.fecha:%d/%m/%Y}'
+
+
+class ItemTurner(models.Model):
+    nomenclador = models.ForeignKey(NomencladorTurner, on_delete=models.CASCADE, related_name='items')
+    codigo = models.CharField(max_length=30)  # el PDF repite códigos: no es único
+    analisis = models.CharField(max_length=255)
+    precio = models.DecimalField(max_digits=14, decimal_places=2)
+    nbu = models.CharField(max_length=6, blank=True)
+    metodo = models.CharField(max_length=120, blank=True)
+    proceso = models.CharField(max_length=60, blank=True)
+    demora = models.CharField(max_length=20, blank=True)
+    material = models.CharField(max_length=120, blank=True)
+    condicion = models.CharField(max_length=60, blank=True)
+    orden = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ['nomenclador', 'orden']
+        indexes = [models.Index(fields=['nomenclador', 'codigo']), models.Index(fields=['nomenclador', 'nbu'])]
+
+    def __str__(self):
+        return f'{self.codigo} {self.analisis}'
+
+
+class RelacionTurner(models.Model):
+    """Código de factura (4 dígitos) -> análisis Turner, o un costo estimado cuando no hay equivalencia directa."""
+
+    codigo_factura = models.CharField(max_length=4, unique=True)
+    codigo_turner = models.CharField(max_length=30, blank=True)
+    costo_estimado = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    nota = models.CharField(max_length=255, blank=True)
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'relación Turner'
+        verbose_name_plural = 'relaciones Turner'
+
+    def __str__(self):
+        return f'{self.codigo_factura} -> {self.codigo_turner or self.costo_estimado}'

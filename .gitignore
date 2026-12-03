@@ -8,3 +8,4 @@ assets/
 media/
 .pytest_cache/
 .impeccable/hook.cache.json
+.playwright-mcp/

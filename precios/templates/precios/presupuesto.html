@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Presupuesto{% endblock %}
+{% block clase_pagina %} pagina-presupuesto{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Presupuesto</h1>
+<p class="nota solo-papel">{{ laboratorio.nombre }} · {{ hoy|date:"d/m/Y" }}</p>
+<p class="nota no-papel">Precios para particulares al {{ hoy|date:"d/m/Y" }}. La lista se guarda en la dirección de esta página.</p>
+
+{% if sin_valor %}<p class="aviso">Falta cargar el valor de la U.B. para particulares. <a href="{% url 'admin:precios_valorub_changelist' %}">Cargarlo en Configuración</a></p>{% endif %}
+{% if desconocidos %}<p class="aviso">Se ignoraron códigos que no existen: {{ desconocidos|join:", " }}.</p>{% endif %}
+
+<form class="filtros no-papel" method="get">
+  {% for c in elegidos %}<input type="hidden" name="c" value="{{ c }}">{% endfor %}
+  <label>Buscar análisis<input type="search" name="q" value="{{ q }}" placeholder="Código o descripción" autofocus></label>
+  <button class="boton" type="submit">Buscar</button>
+</form>
+
+{% if q %}
+<h2 class="etiqueta no-papel">Resultados{% if resultados|length == 30 %} (primeros 30){% endif %}</h2>
+{% for r in resultados %}{% if forloop.first %}<div class="tabla-scroll no-papel"><table><tbody>{% endif %}
+  <tr><td class="sin-corte">{{ r.codigo }}</td><td>{{ r.descripcion }}</td>
+    <td class="derecha">{% if r.elegido %}<span class="nota">Ya está</span>{% else %}<a class="accion" href="{{ r.agregar }}">Agregar</a>{% endif %}</td></tr>
+{% if forloop.last %}</tbody></table></div>{% endif %}{% empty %}<p class="nota no-papel">No hay análisis que coincidan.</p>{% endfor %}
+{% endif %}
+
+<h2 class="etiqueta">Análisis elegidos</h2>
+{% if filas %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Código</th><th>Análisis</th>{% if not sin_valor %}<th class="derecha">U.B.</th><th class="derecha">Precio</th>{% endif %}<th class="no-papel"></th></tr></thead>
+  <tbody>{% for f in filas %}
+  <tr><td class="sin-corte">{{ f.codigo }}</td><td>{{ f.descripcion }}</td>
+    {% if not sin_valor %}<td class="derecha">{{ f.ub|default_if_none:"—" }}</td>
+    <td class="derecha">{{ f.precio|pesos }}{% if f.precio is None %}<br><span class="nota">sin valor para este análisis</span>{% endif %}</td>{% endif %}
+    <td class="derecha no-papel"><a class="accion" href="{{ f.quitar }}">Quitar</a></td></tr>
+  {% endfor %}</tbody>
+  {% if not sin_valor %}<tfoot><tr><th colspan="3" class="derecha">Total</th><th class="derecha cifra-media">{{ total|pesos }}</th><th class="no-papel"></th></tr></tfoot>{% endif %}
+</table>
+</div>
+<p class="acciones no-papel"><button class="boton" type="button" onclick="window.print()">Imprimir</button></p>
+{% else %}<p class="nota">Todavía no elegiste análisis. Buscalos por código o por nombre.</p>{% endif %}
+{% endblock %}

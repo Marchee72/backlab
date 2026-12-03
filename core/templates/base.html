@@ -27,8 +27,8 @@
     <a href="{% url 'pacientes:lista' %}"{% if request.resolver_match.app_name == 'pacientes' and 'deriv' not in actual %} class="on" aria-current="page"{% endif %}>Pacientes</a>
     <a href="{% url 'pacientes:derivaciones' %}"{% if 'deriv' in actual %} class="on" aria-current="page"{% endif %}>Derivaciones</a>
     <a href="{% url 'metricas:resumen' %}"{% if request.resolver_match.app_name == 'metricas' %} class="on" aria-current="page"{% endif %}>Métricas</a>
-    <a href="#">Presupuesto</a>
-    <a href="{% url 'precios:subir_turner' %}"{% if request.resolver_match.app_name == 'precios' %} class="on" aria-current="page"{% endif %}>Turner</a>
+    <a href="{% url 'precios:presupuesto' %}"{% if actual == 'presupuesto' %} class="on" aria-current="page"{% endif %}>Presupuesto</a>
+    <a href="{% url 'precios:subir_turner' %}"{% if 'turner' in actual %} class="on" aria-current="page"{% endif %}>Turner</a>
     <a href="/admin/">Configuración</a>
     {% endwith %}
   </nav>

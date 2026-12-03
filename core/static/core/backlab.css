@@ -253,3 +253,12 @@ details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--acci
   .elegir-mes { justify-content: flex-start; }
   .debajo { padding: 20px 16px 32px; }
 }
+
+/* presupuesto: el paciente recibe la hoja impresa, sin menú, búsqueda ni enlaces */
+.solo-papel { display: none; }
+@media print {
+  .pagina-presupuesto .solo-papel { display: block; }
+  body:has(.pagina-presupuesto) .membrete, .pagina-presupuesto .no-papel, .pagina-presupuesto .aviso, .pagina-presupuesto .mensaje { display: none; }
+  .pagina-presupuesto { padding: 0; }
+  .pagina-presupuesto .tabla-scroll { overflow: visible; }
+}

@@ -12,17 +12,23 @@ def _excepcion_vigente(os, codigo_nbu, fecha, **filtros):
     )
 
 
+def versiones_nbu(os):
+    """Versión NBU de la obra social y sus `base`, la más cercana primero (corta ciclos)."""
+    version, vistas = os.version_nbu, set()
+    while version and version.pk not in vistas:
+        vistas.add(version.pk)
+        yield version
+        version = version.base
+
+
 def ub_de(os, codigo_nbu, fecha):
     exc = _excepcion_vigente(os, codigo_nbu, fecha, ub__isnull=False)
     if exc:
         return exc.ub
-    version, vistas = os.version_nbu, set()
-    while version and version.pk not in vistas:  # corta ciclos de `base`
-        vistas.add(version.pk)
+    for version in versiones_nbu(os):
         ub = PracticaNBU.objects.filter(version=version, codigo=codigo_nbu).values_list('ub', flat=True).first()
         if ub is not None:
             return ub
-        version = version.base
     return None
 
 

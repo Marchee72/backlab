@@ -52,7 +52,7 @@ def test_busqueda_sin_tildes_ni_mayusculas(cliente, con_valor):
     PracticaNBU.objects.create(version=con_valor.version_nbu, codigo="669004", descripcion="Ácido quimérico", ub=D("2"))
     r = cliente.get(URL, {"q": "acido QUIMERICO"})
     assert [p["codigo"] for p in r.context["resultados"]] == ["669004"]
-    assert [p["codigo"] for p in cliente.get(URL, {"q": "6690"}).context["resultados"]][:1] == ["669001"]
+    assert [p["codigo"] for p in cliente.get(URL, {"q": "66900"}).context["resultados"]][:1] == ["669001"]
 
 
 def test_codigo_desconocido_se_ignora(cliente, con_valor):
@@ -68,7 +68,9 @@ def test_codigo_sin_ub_no_suma(cliente, con_valor):
     r = cliente.get(URL, {"c": ["669001", "669999"]})
     assert r.context["total"] == D("4500.00")
     assert len(r.context["filas"]) == 2
-    assert "$ 0,00" not in r.content.decode()
+    html = r.content.decode()
+    assert "$ 0,00" not in html
+    assert "—" in html and 'class="nota no-papel">sin valor' in html
 
 
 def test_url_conserva_seleccion_al_agregar_y_quitar(cliente, con_valor):
@@ -93,7 +95,42 @@ def test_analisis_solo_en_la_base_se_encuentra_y_se_cotiza(cliente, con_valor):
     r = cliente.get(URL, {"q": "heredado", "c": "669500"})
     assert [p["codigo"] for p in r.context["resultados"]] == ["669500"]
     assert r.context["total"] == D("3000.00")
+    otra = VersionNBU.objects.create(nombre="AJENA")  # fuera de la cadena, mismo código
+    PracticaNBU.objects.create(version=otra, codigo="669500", descripcion="Ajena a la cadena", ub=D("7"))
+    html = cliente.get(URL, {"c": "669500"}).content.decode()
+    assert "Heredado de la base" in html and "Ajena a la cadena" not in html
     # en ambas: gana la versión más cercana
     r = cliente.get(URL, {"q": "hemograma", "c": "669001"})
     assert [p["descripcion"] for p in r.context["resultados"] if p["codigo"] == "669001"] == ["Hemograma completo"]
     assert r.context["total"] == D("4500.00")
+
+
+def test_sin_obra_social_particular_no_explota(cliente, db):
+    ObraSocial.objects.filter(codigo="PARTICULAR").delete()
+    r = cliente.get(URL, {"c": "669001"})
+    assert r.status_code == 200
+    html = r.content.decode()
+    assert "Falta la obra social PARTICULAR" in html and reverse("admin:precios_obrasocial_changelist") in html
+
+
+def test_tope_de_seleccion(cliente, con_valor):
+    r = cliente.get(URL, {"c": [f"{i:06d}" for i in range(150)]})
+    assert len(r.context["desconocidos"]) == 100
+
+
+def test_busqueda_por_codigo_de_factura(cliente, con_valor):
+    assert "660475" in [p["codigo"] for p in cliente.get(URL, {"q": "0475"}).context["resultados"]]
+
+
+def test_agregar_y_quitar_conservan_q(cliente, con_valor):
+    r = cliente.get(URL, {"c": ["669001", "669002"], "q": "gluce"})
+    glucemia = next(x for x in r.context["resultados"] if x["codigo"] == "669003")
+    assert glucemia["agregar"] == "?c=669001&c=669002&c=669003&q=gluce"
+    assert r.context["filas"][0]["quitar"] == "?c=669002&q=gluce"
+
+
+def test_resultados_truncados(cliente, con_valor):
+    for i in range(31):
+        PracticaNBU.objects.create(version=con_valor.version_nbu, codigo=f"67{i:04d}", descripcion="Muchos iguales", ub=D("1"))
+    r = cliente.get(URL, {"q": "muchos iguales"})
+    assert len(r.context["resultados"]) == 30 and r.context["truncado"]

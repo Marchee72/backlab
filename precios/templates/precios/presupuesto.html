@@ -4,6 +4,8 @@
 {% block clase_pagina %} pagina-presupuesto{% endblock %}
 {% block contenido %}
 <h1 class="titulo-grande">Presupuesto</h1>
+{% if sin_os %}<p class="aviso">Falta la obra social PARTICULAR: correr <code>cargar_datos_iniciales</code> o crearla en <a href="{% url 'admin:precios_obrasocial_changelist' %}">Configuración</a>.</p>
+{% else %}
 <p class="nota solo-papel">{{ laboratorio.nombre }} · {{ hoy|date:"d/m/Y" }}</p>
 <p class="nota no-papel">Precios para particulares al {{ hoy|date:"d/m/Y" }}. La lista se guarda en la dirección de esta página.</p>
 
@@ -17,7 +19,7 @@
 </form>
 
 {% if q %}
-<h2 class="etiqueta no-papel">Resultados{% if resultados|length == 30 %} (primeros 30){% endif %}</h2>
+<h2 class="etiqueta no-papel">Resultados{% if truncado %} (primeros 30){% endif %}</h2>
 {% for r in resultados %}{% if forloop.first %}<div class="tabla-scroll no-papel"><table><tbody>{% endif %}
   <tr><td class="sin-corte">{{ r.codigo }}</td><td>{{ r.descripcion }}</td>
     <td class="derecha">{% if r.elegido %}<span class="nota">Ya está</span>{% else %}<a class="accion" href="{{ r.agregar }}">Agregar</a>{% endif %}</td></tr>
@@ -32,7 +34,7 @@
   <tbody>{% for f in filas %}
   <tr><td class="sin-corte">{{ f.codigo }}</td><td>{{ f.descripcion }}</td>
     {% if not sin_valor %}<td class="derecha">{{ f.ub|default_if_none:"—" }}</td>
-    <td class="derecha">{{ f.precio|pesos }}{% if f.precio is None %}<br><span class="nota">sin valor para este análisis</span>{% endif %}</td>{% endif %}
+    <td class="derecha">{{ f.precio|pesos }}{% if f.precio is None %}<br><span class="nota no-papel">sin valor para este análisis</span>{% endif %}</td>{% endif %}
     <td class="derecha no-papel"><a class="accion" href="{{ f.quitar }}">Quitar</a></td></tr>
   {% endfor %}</tbody>
   {% if not sin_valor %}<tfoot><tr><th colspan="3" class="derecha">Total</th><th class="derecha cifra-media">{{ total|pesos }}</th><th class="no-papel"></th></tr></tfoot>{% endif %}
@@ -40,4 +42,5 @@
 </div>
 <p class="acciones no-papel"><button class="boton" type="button" onclick="window.print()">Imprimir</button></p>
 {% else %}<p class="nota">Todavía no elegiste análisis. Buscalos por código o por nombre.</p>{% endif %}
+{% endif %}
 {% endblock %}

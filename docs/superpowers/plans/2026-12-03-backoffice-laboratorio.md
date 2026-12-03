@@ -684,7 +684,7 @@ def test_cruce_igual(db):  # IAPOS 70615 cargada; autorización "6971246" → EN
 def test_cruce_ospac_ultimos6(db):  # OSPAC 70599 cargada; "C2026228567" → ENCONTRADO
 def test_no_encontrado_y_cierre(db):  # autorización 6947694 sin factura → NO_ENCONTRADO; cerrar_presentacion → 1 diferencia
 def test_cobrado_por_paciente(db):  # tras recibo: cobrado = liquidado × 0.95
-def test_pegar_desde_planilla(admin_client):  # "PAMI\tSAL STELLA MARIS\t6950151\tCande\turo positivo" → 1 paciente, atendio CANDE
+def test_pegar_desde_planilla(admin_client):  # "PAMI\tPACIENTE DE PRUEBA\t6950151\tCande\turo positivo" → 1 paciente, atendio CANDE
 ```
 
 - [ ] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** → PASS.

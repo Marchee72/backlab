@@ -31,29 +31,57 @@ def nomenclador_vigente(fecha: date) -> tuple[NomencladorTurner | None, bool]:
     return n, n is not None
 
 
-def costo_turner(codigo_factura: str, fecha: date) -> Costo:
-    """Costo de derivar el código de factura (4 dígitos, ej. "0005") con el nomenclador vigente a `fecha`."""
-    if not re.fullmatch(r'\d{4}', codigo_factura):
-        raise ValueError(f'código de factura inválido: {codigo_factura!r} (se esperan 4 dígitos)')
-    relacion = RelacionTurner.objects.filter(codigo_factura=codigo_factura).first()
+def _costo(codigo_factura: str, relacion, n, aproximado: bool, items) -> Costo:
+    """Lógica única del costo. `items`: ítems del nomenclador `n` ordenados por `orden` (ABASEAR y ABASE comparten NBU: gana el primero del PDF)."""
     if relacion and not relacion.codigo_turner and relacion.costo_estimado is not None:
         return Costo(relacion.costo_estimado, 'ESTIMADO', '', False)  # importe cargado a mano
-    n, aproximado = nomenclador_vigente(fecha)
     if n is None:
         return Costo(None, 'SIN_COSTO', '', False)
-    items = n.items.order_by('orden')  # ABASEAR y ABASE comparten NBU: gana el primero del PDF
+    por_codigo = {}
+    for i in items:
+        por_codigo.setdefault(i.codigo, i)
     if relacion and relacion.codigo_turner:
-        item = items.filter(codigo=relacion.codigo_turner).first()
+        item = por_codigo.get(relacion.codigo_turner)
         return Costo(item.precio if item else None, 'MANUAL', relacion.codigo_turner, aproximado)
     if relacion and relacion.componentes:
         codigos = [c.strip() for c in relacion.componentes.split(',') if c.strip()]
-        precios = {i.codigo: i.precio for i in items.filter(codigo__in=codigos).reverse()}  # con repetidos, el primero
-        faltan = any(c not in precios for c in codigos)  # no se suma un conjunto parcial
-        return Costo(None if faltan else sum(precios[c] for c in codigos), 'ESTIMADO', '', aproximado)
-    item = items.filter(nbu='66' + codigo_factura).first()
+        faltan = any(c not in por_codigo for c in codigos)  # no se suma un conjunto parcial
+        return Costo(None if faltan else sum(por_codigo[c].precio for c in codigos), 'ESTIMADO', '', aproximado)
+    nbu = '66' + codigo_factura
+    item = next((i for i in items if i.nbu == nbu), None)
     if item:
         return Costo(item.precio, 'NBU', item.codigo, aproximado)
     return Costo(None, 'SIN_COSTO', '', False)
+
+
+def _validar(codigo_factura: str):
+    if not re.fullmatch(r'\d{4}', codigo_factura):
+        raise ValueError(f'código de factura inválido: {codigo_factura!r} (se esperan 4 dígitos)')
+
+
+def costo_turner(codigo_factura: str, fecha: date) -> Costo:
+    """Costo de derivar el código de factura (4 dígitos, ej. "0005") con el nomenclador vigente a `fecha`."""
+    _validar(codigo_factura)
+    relacion = RelacionTurner.objects.filter(codigo_factura=codigo_factura).first()
+    n, aproximado = nomenclador_vigente(fecha)
+    return _costo(codigo_factura, relacion, n, aproximado, list(n.items.order_by('orden')) if n else [])
+
+
+def costos_turner(pares) -> dict:
+    """{(codigo_factura, fecha): Costo} igual a llamar costo_turner por par, con una consulta por nomenclador distinto."""
+    pares = set(pares)
+    for codigo, _ in pares:
+        _validar(codigo)
+    relaciones = {r.codigo_factura: r for r in RelacionTurner.objects.all()}
+    nomencladores = list(NomencladorTurner.objects.all())  # el más nuevo primero, como nomenclador_vigente
+
+    def vigente(fecha):
+        n = next((n for n in nomencladores if n.fecha <= fecha), None)
+        return (n, False) if n else (nomencladores[-1], True) if nomencladores else (None, False)
+    vigentes = {f: vigente(f) for f in {f for _, f in pares}}
+    items = {n.pk: list(n.items.order_by('orden')) for n in {n.pk: n for n, _ in vigentes.values() if n}.values()}  # una vez por nomenclador
+    return {(c, f): _costo(c, relaciones.get(c), *vigentes[f], items[vigentes[f][0].pk] if vigentes[f][0] else [])
+            for c, f in pares}
 
 
 def vista_previa_turner(contenido: bytes) -> dict:

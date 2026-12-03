@@ -1,0 +1,222 @@
+"""Métricas de margen (§7.5). Todo se agrega en Python sobre `filas()`.
+# ponytail: agregación en memoria; pasar a agregados SQL si se superan ~50k prestaciones por consulta.
+"""
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.utils import timezone
+
+from cobranza.estados import estado_de
+from cobranza.models import Factura, Prestacion
+from control.models import Diferencia
+from pacientes.cruce import construir_indice, cruzar
+from pacientes.models import PacientePresentado
+from precios.turner import costos_turner
+
+CERO = Decimal(0)
+
+
+@dataclass
+class FilaPrestacion:
+    prestacion_id: int
+    factura: str
+    grupo_os: str
+    fecha: date
+    codigo: str
+    descripcion: str
+    facturado: Decimal
+    esperado: Decimal | None
+    costo: Decimal | None
+    tipo_costo: str
+    aproximado: bool
+    ganancia: Decimal | None
+    margen: Decimal | None
+    factura_id: int = 0
+    codigo_turner: str = ""
+
+
+def _margen(ganancia, facturado):
+    """ganancia / facturado; None si falta el costo o no se facturó nada."""
+    if ganancia is None or not facturado:
+        return None
+    return ganancia / facturado
+
+
+def filas(desde: date, hasta: date) -> list[FilaPrestacion]:
+    """Prestaciones de facturas no históricas con `periodo` en [desde, hasta]. Costo Turner a la fecha de cada una."""
+    qs = (Prestacion.objects.filter(factura__periodo__gte=desde, factura__periodo__lte=hasta, factura__historica=False)
+          .select_related("factura__obra_social").order_by("factura__periodo", "factura__numero", "renglon"))
+    prs = list(qs)
+    costos = costos_turner({(p.codigo, p.fecha) for p in prs})
+    out = []
+    for p in prs:
+        c = costos[(p.codigo, p.fecha)]
+        ganancia = None if c.importe is None else p.importe - c.importe
+        out.append(FilaPrestacion(
+            p.pk, p.factura.numero, p.factura.obra_social.grupo, p.fecha, p.codigo, p.descripcion, p.importe,
+            p.importe_esperado, c.importe, c.tipo, c.aproximado and c.importe is not None, ganancia,
+            _margen(ganancia, p.importe), p.factura_id, c.codigo_turner))
+    return out
+
+
+def _suma(xs):
+    return sum(xs, CERO)
+
+
+@dataclass
+class Resumen:
+    con_costo: int
+    sin_costo: int
+    facturado: Decimal
+    facturado_con_costo: Decimal
+    facturado_sin_costo: Decimal
+    costo: Decimal
+    ganancia: Decimal
+    margen: Decimal | None
+    analisis_que_pierden: int
+    cobrado: Decimal
+    saldo_pendiente: Decimal
+    diferencias_pendientes: int
+    aproximado: bool
+
+
+def resumen(fs) -> Resumen:
+    con = [f for f in fs if f.ganancia is not None]
+    sin = [f for f in fs if f.ganancia is None]
+    fact_con = _suma(f.facturado for f in con)
+    ganancia = _suma(f.ganancia for f in con)
+    ids = {f.factura_id for f in fs}
+    hoy = timezone.localdate()
+    estados = [estado_de(f, hoy) for f in Factura.objects.filter(pk__in=ids).prefetch_related("movimientos")]
+    return Resumen(
+        len(con), len(sin), _suma(f.facturado for f in fs), fact_con, _suma(f.facturado for f in sin),
+        _suma(f.costo for f in con), ganancia, _margen(ganancia, fact_con), len(perdidas(fs)[0]),
+        _suma(e.cobrado for e in estados), _suma(e.saldo for e in estados if e.saldo > 0),
+        Diferencia.objects.filter(factura_id__in=ids, estado="PENDIENTE").count(),
+        any(f.aproximado for f in con))
+
+
+@dataclass
+class FilaAnalisis:
+    codigo: str
+    descripcion: str
+    codigo_turner: str
+    tipo_costo: str
+    costo_unitario: Decimal | None
+    cantidad: int
+    facturado_total: Decimal
+    facturado_promedio: Decimal
+    costo_total: Decimal | None
+    ganancia_total: Decimal | None
+    ganancia_promedio: Decimal | None
+    margen: Decimal | None
+    perdidas: int
+    resultado: str  # GANA | PIERDE | SIN COSTO
+    aproximado: bool
+
+
+def por_analisis(fs) -> list[FilaAnalisis]:
+    grupos = defaultdict(list)
+    for f in fs:
+        grupos[f.codigo].append(f)
+    out = []
+    for codigo, g in grupos.items():
+        con = [f for f in g if f.ganancia is not None]
+        fact_con = _suma(f.facturado for f in con)
+        ganancia = _suma(f.ganancia for f in con) if con else None
+        costo = _suma(f.costo for f in con) if con else None
+        total = _suma(f.facturado for f in g)
+        out.append(FilaAnalisis(
+            codigo, g[0].descripcion, con[0].codigo_turner if con else "", (con or g)[0].tipo_costo,
+            costo / len(con) if con else None, len(g), total, total / len(g), costo, ganancia,
+            ganancia / len(con) if con else None, _margen(ganancia, fact_con),
+            sum(1 for f in con if f.ganancia < 0),
+            "SIN COSTO" if not con else "PIERDE" if ganancia < 0 else "GANA", any(f.aproximado for f in con)))
+    return sorted(out, key=lambda a: a.codigo)
+
+
+@dataclass
+class FilaOS:
+    grupo: str
+    facturas: str
+    prestaciones: int
+    con_costo: int
+    total_facturado: Decimal
+    facturado_con_costo: Decimal
+    costo: Decimal
+    ganancia: Decimal
+    margen: Decimal | None
+    con_perdida: int
+    perdida: Decimal
+    facturado_sin_costo: Decimal
+    control: Decimal  # suma de renglones − total de la factura
+    aproximado: bool
+
+
+def por_obra_social(fs) -> list[FilaOS]:
+    grupos = defaultdict(list)
+    for f in fs:
+        grupos[f.grupo_os].append(f)
+    totales = dict(Factura.objects.filter(pk__in={f.factura_id for f in fs}).values_list("pk", "total"))
+    out = []
+    for grupo, g in sorted(grupos.items()):
+        con = [f for f in g if f.ganancia is not None]
+        fact_con = _suma(f.facturado for f in con)
+        ganancia = _suma(f.ganancia for f in con)
+        ids = {f.factura_id for f in g}
+        total = _suma(f.facturado for f in g)
+        out.append(FilaOS(
+            grupo, ", ".join(sorted({f.factura for f in g})), len(g), len(con), total, fact_con,
+            _suma(f.costo for f in con), ganancia, _margen(ganancia, fact_con),
+            sum(1 for f in con if f.ganancia < 0), _suma(f.ganancia for f in con if f.ganancia < 0),
+            total - fact_con, total - _suma(totales[i] for i in ids), any(f.aproximado for f in con)))
+    return out
+
+
+def matriz(fs):
+    """(obras sociales, [(código, descripción, [ganancia por obra social | None], total | None)])."""
+    grupos = sorted({f.grupo_os for f in fs})
+    celdas = defaultdict(list)
+    desc = {}
+    for f in fs:
+        desc.setdefault(f.codigo, f.descripcion)
+        if f.ganancia is not None:
+            celdas[(f.codigo, f.grupo_os)].append(f.ganancia)
+    filas_ = []
+    for codigo in sorted(desc):
+        vals = [_suma(celdas[(codigo, g)]) if celdas[(codigo, g)] else None for g in grupos]
+        con = [v for v in vals if v is not None]
+        filas_.append((codigo, desc[codigo], vals, _suma(con) if con else None))
+    return grupos, filas_
+
+
+def perdidas(fs):
+    """(análisis con resultado total negativo, de mayor a menor pérdida; prestaciones individuales con pérdida)."""
+    analisis = sorted((a for a in por_analisis(fs) if a.resultado == "PIERDE"), key=lambda a: a.ganancia_total)
+    return analisis, sorted((f for f in fs if f.ganancia is not None and f.ganancia < 0), key=lambda f: f.ganancia)
+
+
+@dataclass
+class FilaAtendio:
+    atendio: str  # "YACO" | "CANDE" | ""
+    pacientes: int
+    liquidado: Decimal
+
+    @property
+    def etiqueta(self):
+        return dict(PacientePresentado.ATENDIO).get(self.atendio, "Sin indicar")
+
+
+def por_quien_atendio(desde: date, hasta: date) -> list[FilaAtendio]:
+    """Pacientes de las presentaciones con fecha en [desde, hasta], por quién atendió, con lo liquidado en el cruce."""
+    pacientes = list(PacientePresentado.objects.filter(presentacion__fecha__gte=desde, presentacion__fecha__lte=hasta)
+                     .select_related("obra_social"))
+    indice = construir_indice(pacientes)
+    cuenta, liquidado = defaultdict(int), defaultdict(Decimal)
+    for p in pacientes:
+        k = p.atendio or ""
+        cuenta[k] += 1
+        liquidado[k] += cruzar(p, indice).liquidado
+    return [FilaAtendio(k, cuenta[k], liquidado[k]) for k in ("YACO", "CANDE", "") if cuenta[k]]

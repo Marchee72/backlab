@@ -1,0 +1,24 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block tabla %}
+{% if filas %}
+<p class="nota">≈ marca costos aproximados (prestaciones anteriores al primer nomenclador Turner cargado).</p>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Código</th><th>Descripción</th><th>Turner</th><th>Tipo</th><th class="derecha">Costo unit.</th><th class="derecha">Cant.</th><th class="derecha">Facturado</th><th class="derecha">Fact. prom.</th><th class="derecha">Costo total</th><th class="derecha">Ganancia</th><th class="derecha">Gan. prom.</th><th class="derecha">Margen</th><th class="derecha">Con pérdida</th><th>Resultado</th></tr></thead>
+  <tbody>
+  {% for a in filas %}
+  <tr><td>{{ a.codigo }}</td><td>{{ a.descripcion }}</td><td>{{ a.codigo_turner }}</td><td>{{ a.tipo_costo }}</td>
+    <td class="derecha">{% if a.aproximado %}≈ {% endif %}{{ a.costo_unitario|pesos }}</td><td class="derecha">{{ a.cantidad }}</td>
+    <td class="derecha">{{ a.facturado_total|pesos }}</td><td class="derecha">{{ a.facturado_promedio|pesos }}</td>
+    <td class="derecha">{% if a.aproximado %}≈ {% endif %}{{ a.costo_total|pesos }}</td>
+    <td class="derecha{% if a.resultado == 'PIERDE' %} vencido{% endif %}">{% if a.aproximado %}≈ {% endif %}{{ a.ganancia_total|pesos }}</td>
+    <td class="derecha">{{ a.ganancia_promedio|pesos }}</td>
+    <td class="derecha">{% if a.aproximado %}≈ {% endif %}{{ a.margen|porcentaje }}</td><td class="derecha">{{ a.perdidas }}</td>
+    <td>{% if a.resultado == 'PIERDE' %}<b class="vencido">PIERDE</b>{% else %}{{ a.resultado }}{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">No hay prestaciones en este período.</p>{% endif %}
+{% endblock %}

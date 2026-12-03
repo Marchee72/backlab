@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titulo %}Métricas{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">{{ titulo }}</h1>
+<p class="nota">Todavía no hay facturas cargadas, así que no hay métricas para mostrar.</p>
+<p class="acciones"><a href="{% url 'cobranza:subir' %}">Subir facturas</a></p>
+{% endblock %}

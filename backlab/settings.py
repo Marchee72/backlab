@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'cobranza',
     'control',
     'pacientes',
+    'metricas',
 ]
 
 MIDDLEWARE = [

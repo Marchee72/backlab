@@ -1,0 +1,15 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block tabla %}
+{% if filas %}
+<p class="nota">Pacientes de las presentaciones con fecha en el período, e importe liquidado según el cruce con las facturas.</p>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Atendió</th><th class="derecha">Pacientes presentados</th><th class="derecha">Importe liquidado</th></tr></thead>
+  <tbody>
+  {% for a in filas %}<tr><td>{{ a.etiqueta }}</td><td class="derecha">{{ a.pacientes }}</td><td class="derecha">{{ a.liquidado|pesos }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">No hay pacientes presentados en este período.</p>{% endif %}
+{% endblock %}

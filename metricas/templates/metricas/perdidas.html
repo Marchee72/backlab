@@ -1,0 +1,36 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block tabla %}
+<h2>Análisis que pierden</h2>
+{% if analisis %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Código</th><th>Descripción</th><th class="derecha">Cant.</th><th class="derecha">Facturado</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th></tr></thead>
+  <tbody>
+  {% for a in analisis %}
+  <tr><td>{{ a.codigo }}</td><td>{{ a.descripcion }}</td><td class="derecha">{{ a.cantidad }}</td><td class="derecha">{{ a.facturado_total|pesos }}</td>
+    <td class="derecha">{% if a.aproximado %}≈ {% endif %}{{ a.costo_total|pesos }}</td>
+    <td class="derecha vencido">{% if a.aproximado %}≈ {% endif %}{{ a.ganancia_total|pesos }}</td>
+    <td class="derecha">{% if a.aproximado %}≈ {% endif %}{{ a.margen|porcentaje }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">Ningún análisis pierde en este período.</p>{% endif %}
+<h2>Prestaciones con pérdida</h2>
+{% if prestaciones %}
+<p class="nota">La exportación a Excel trae la tabla de análisis; el detalle por prestación está en Prestaciones.</p>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Factura</th><th>Obra social</th><th>Fecha</th><th>Código</th><th>Descripción</th><th class="derecha">Facturado</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th></tr></thead>
+  <tbody>
+  {% for f in prestaciones %}
+  <tr><td>{{ f.factura }}</td><td>{{ f.grupo_os }}</td><td>{{ f.fecha|date:"d/m/Y" }}</td><td>{{ f.codigo }}</td><td>{{ f.descripcion }}</td>
+    <td class="derecha">{{ f.facturado|pesos }}</td><td class="derecha">{% if f.aproximado %}≈ {% endif %}{{ f.costo|pesos }}</td>
+    <td class="derecha vencido">{% if f.aproximado %}≈ {% endif %}{{ f.ganancia|pesos }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">Ninguna prestación pierde en este período.</p>{% endif %}
+{% endblock %}

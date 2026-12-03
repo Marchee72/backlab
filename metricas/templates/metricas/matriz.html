@@ -1,0 +1,19 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block tabla %}
+{% if filas %}
+<p class="nota">Ganancia por análisis y obra social. Las pérdidas van en rojo y con signo −; «—» es sin costo. Puede incluir costos aproximados.</p>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Código</th><th>Descripción</th>{% for g in grupos %}<th class="derecha">{{ g }}</th>{% endfor %}<th class="derecha">Total</th></tr></thead>
+  <tbody>
+  {% for codigo, desc, vals, total in filas %}
+  <tr><td>{{ codigo }}</td><td>{{ desc }}</td>
+    {% for v in vals %}<td class="derecha{% if v is not None and v < 0 %} vencido{% endif %}">{{ v|pesos }}</td>{% endfor %}
+    <td class="derecha{% if total is not None and total < 0 %} vencido{% endif %}">{{ total|pesos }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">No hay prestaciones en este período.</p>{% endif %}
+{% endblock %}

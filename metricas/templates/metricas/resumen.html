@@ -1,0 +1,26 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block tabla %}
+{% if r.aproximado %}<p class="nota">≈ Incluye costos aproximados: son prestaciones anteriores al primer nomenclador Turner cargado.</p>{% endif %}
+<div class="tarjeta">
+  <div class="etiqueta">Ganancia{% if r.aproximado %} ≈{% endif %}</div>
+  <div class="cifra-grande{% if r.ganancia < 0 %} vencido{% endif %}">{% if r.aproximado %}≈ {% endif %}{{ r.ganancia|pesos }}</div>
+  <p class="nota">Margen global {% if r.aproximado %}≈ {% endif %}{{ r.margen|porcentaje }} sobre lo facturado con costo</p>
+</div>
+<div class="tabla-scroll">
+<table>
+  <tbody>
+  <tr><th scope="row">Prestaciones con costo</th><td class="derecha">{{ r.con_costo }}</td></tr>
+  <tr><th scope="row">Prestaciones sin costo</th><td class="derecha">{{ r.sin_costo }}</td></tr>
+  <tr><th scope="row">Facturado</th><td class="derecha">{{ r.facturado|pesos }}</td></tr>
+  <tr><th scope="row">Facturado con costo</th><td class="derecha">{{ r.facturado_con_costo|pesos }}</td></tr>
+  <tr><th scope="row">Facturado sin costo</th><td class="derecha">{{ r.facturado_sin_costo|pesos }}</td></tr>
+  <tr><th scope="row">Costo{% if r.aproximado %} ≈{% endif %}</th><td class="derecha">{% if r.aproximado %}≈ {% endif %}{{ r.costo|pesos }}</td></tr>
+  <tr><th scope="row">Análisis que pierden{% if r.aproximado %} ≈{% endif %}</th><td class="derecha">{% if r.aproximado %}≈ {% endif %}{{ r.analisis_que_pierden }}</td></tr>
+  <tr><th scope="row">Cobrado</th><td class="derecha cobrado">{{ r.cobrado|pesos }}</td></tr>
+  <tr><th scope="row">Saldo pendiente</th><td class="derecha">{{ r.saldo_pendiente|pesos }}</td></tr>
+  <tr><th scope="row">Diferencias pendientes</th><td class="derecha">{{ r.diferencias_pendientes }}</td></tr>
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -25,6 +25,7 @@ urlpatterns = [
     path('facturas/', include('cobranza.urls')),
     path('diferencias/', include('control.urls')),
     path('pacientes/', include('pacientes.urls')),
+    path('metricas/', include('metricas.urls')),
     path('precios/', include('precios.urls')),
     path('', include('core.urls')),
     path('', views.inicio, name='inicio'),

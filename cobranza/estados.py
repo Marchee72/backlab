@@ -44,12 +44,16 @@ def estado_de(factura, hoy: date) -> EstadoFactura:
         pendiente and dias > settings.BACKLAB_DIAS_FACTURA_VIEJA, dias)
 
 
-_ARG = re.compile(r"^-?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$")
+_ARG = re.compile(r"^-?([0-9]{1,3}(\.[0-9]{3})+|[0-9]+)(,[0-9]{1,2})?$")
+_PUNTO_DECIMAL = re.compile(r"^-?[0-9]+\.[0-9]{1,2}$")
+MAXIMO = Decimal(10) ** 12  # DecimalField(max_digits=14, decimal_places=2)
 
 
 def parsear_importe(texto: str) -> Decimal:
     """'1.234,56' -> Decimal. Rechaza lo ambiguo ('1.234', '1,234.56') y el cero."""
     t = (texto or "").strip()
+    if _PUNTO_DECIMAL.match(t):
+        raise ValueError(f"Importe inválido «{t}»: usá coma para los decimales (por ejemplo {t.replace('.', ',')}).")
     if not _ARG.match(t):
         raise ValueError("Importe inválido: escribilo como 1.234,56 (punto para miles, coma para decimales).")
     if "." in t and "," not in t and t.count(".") == 1:
@@ -57,4 +61,6 @@ def parsear_importe(texto: str) -> Decimal:
     v = Decimal(t.replace(".", "").replace(",", "."))
     if v == 0:
         raise ValueError("El importe no puede ser cero.")
+    if abs(v) >= MAXIMO:
+        raise ValueError("El importe es demasiado grande (el máximo es $ 999.999.999.999,99).")
     return v

@@ -160,3 +160,19 @@ def test_detalle_muestra_estado_movimientos_y_prestaciones(admin_client, os_prue
     f = _factura(os_prueba, "1000"); _mov(f, "PAGO", "400", nota="n1")
     html = admin_client.get(reverse("cobranza:factura", args=[f.pk])).content.decode()
     assert "Parcial" in html and "$ 600,00" in html and "n1" in html and "Renglones que no cierran" in html
+
+
+def test_parsear_importe_solo_digitos_ascii():
+    with pytest.raises(ValueError):
+        parsear_importe("١٢٣,٠٠")  # dígitos arábigo-índicos
+
+
+def test_parsear_importe_rechaza_fuera_de_rango():
+    with pytest.raises(ValueError, match="demasiado grande"):
+        parsear_importe("1.000.000.000.000,00")
+    assert parsear_importe("999.999.999.999,99") == D("999999999999.99")
+
+
+def test_parsear_importe_punto_decimal_sugiere_coma():
+    with pytest.raises(ValueError, match="usá coma para los decimales"):
+        parsear_importe("1234.56")

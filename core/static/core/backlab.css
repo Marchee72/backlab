@@ -104,7 +104,6 @@ td { padding: 8px; border-bottom: 1px solid var(--renglon); }
 .filtros input, .filtros select, .formulario input, .formulario select, .formulario textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--tinta-suave); background: #fff; color: var(--noche); max-width: 100%; }
 .filtros .boton { margin-top: 0; }
 tr.vieja td { background: color-mix(in srgb, var(--vencido) 8%, var(--papel)); }
-tr.vieja td:first-child { border-left: 4px solid var(--vencido); }
 tfoot th { font-size: 13px; border-top: 2px solid var(--regla); border-bottom: 0; }
 .formulario { display: grid; gap: 6px; max-width: 420px; margin: 8px 0 24px; }
 .formulario label { font-weight: 600; margin-top: 8px; }

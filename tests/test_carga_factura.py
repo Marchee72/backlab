@@ -140,3 +140,12 @@ def test_confirmar_existente_exige_reemplazar(admin_client, subir):
     assert r.status_code == 200 and "ya existe" in r.content.decode().lower()
     r = admin_client.post("/facturas/confirmar/", {"archivo": [a.id], f"reemplazar_{a.id}": "1"})
     assert r.status_code == 302
+
+
+def test_recalcular_no_cierra_totales_de_otra_factura(db):
+    from control.registro import registrar
+    f = cargar_factura(subir_bytes(_txt([("0711-ORINA COMPLETA    6630.00", "0711-ORINA COMPLETA    6640.00")])))
+    otra = registrar(f"TOTAL:{f.id}0:", "TOTAL_FACTURA", "de otra factura", None)  # id con el mismo prefijo de dígitos
+    recalcular_factura(f)
+    otra.refresh_from_db()
+    assert otra.estado == "PENDIENTE"

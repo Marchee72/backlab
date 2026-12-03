@@ -27,3 +27,9 @@ def test_resuelta_a_mano_se_conserva(db):
     d = registrar("X:1", "PRECIO", "a", None); d.estado = "RESUELTA"; d.nota = "arreglado por teléfono"; d.save()
     d2 = registrar("X:1", "PRECIO", "a", None)
     assert (d2.estado, d2.nota) == ("RESUELTA", "arreglado por teléfono")
+
+
+def test_prefijo_sin_dos_puntos_final_es_error(db):
+    import pytest
+    with pytest.raises(AssertionError):
+        cerrar_obsoletas("X", set())

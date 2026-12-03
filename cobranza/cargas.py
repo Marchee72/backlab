@@ -136,7 +136,7 @@ def recalcular_factura(factura: Factura) -> None:
     problemas = _controles(factura.total, factura.cant_ordenes, factura.cant_prestaciones, prestaciones)
     if problemas:
         suma = sum((p.importe for p in prestaciones), Decimal("0"))
-        reg(f"TOTAL:{factura.id}", "TOTAL_FACTURA", " ".join(problemas), suma - factura.total)
+        reg(f"TOTAL:{factura.id}:", "TOTAL_FACTURA", " ".join(problemas), suma - factura.total)
 
     grupos = {}
     for p in prestaciones:
@@ -148,5 +148,5 @@ def recalcular_factura(factura: Factura) -> None:
                 f"{codigo} {g[0].descripcion} facturada {len(g)} veces el {fecha:%d/%m/%Y}: "
                 f"{pesos(repetido)} repetidos", repetido, prestacion=g[1])
 
-    for prefijo in (f"PRECIO:{factura.id}:", f"SIN_PRECIO:{factura.id}:", f"TOTAL:{factura.id}", f"DUP:{factura.id}:"):
+    for prefijo in (f"PRECIO:{factura.id}:", f"SIN_PRECIO:{factura.id}:", f"TOTAL:{factura.id}:", f"DUP:{factura.id}:"):
         cerrar_obsoletas(prefijo, vigentes)

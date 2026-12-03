@@ -11,8 +11,8 @@ from django.utils import timezone
 from cobranza.estados import estado_de
 from cobranza.models import Factura, Prestacion
 from control.models import Diferencia
-from precios.models import ObraSocial
 from control.registro import cerrar_obsoletas, registrar
+from precios.models import ObraSocial
 
 CENTAVO = Decimal("0.01")
 
@@ -52,13 +52,16 @@ def _buscar(p, indice):
         return "SIN_AUTORIZACION", []
     if indice.get((p.obra_social_id, aut)):
         return "ENCONTRADO", indice[(p.obra_social_id, aut)]
-    a6 = normalizar(aut[-6:]) if len(aut) > 6 else ""
-    if not a6:
+    if len(aut) <= 6:
+        return "NO_ENCONTRADO", []
+    raw6 = re.sub(r"\D", "", p.autorizacion)[-6:]  # conserva los ceros
+    a6 = normalizar(raw6)
+    if not a6:  # últimos 6 dígitos en cero: no hay clave
         return "NO_ENCONTRADO", []
     if p.obra_social.regla_autorizacion == ObraSocial.ULTIMOS6 and indice.get((p.obra_social_id, a6)):
         return "ENCONTRADO", indice[(p.obra_social_id, a6)]
     # ponytail: recorre las claves del índice por paciente; indexar por sufijo si hay miles de pacientes
-    probables = [pr for (os_id, k), prs in indice.items() if os_id == p.obra_social_id and k.endswith(a6) for pr in prs]
+    probables = [pr for (os_id, k), prs in indice.items() if os_id == p.obra_social_id and k.zfill(6).endswith(raw6) for pr in prs]
     return ("PROBABLE", probables) if probables else ("NO_ENCONTRADO", [])
 
 

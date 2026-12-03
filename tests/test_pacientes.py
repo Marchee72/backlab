@@ -197,3 +197,13 @@ def test_borrar_paciente_conserva_la_diferencia(os_prueba):
     cerrar_presentacion(pres)
     p.delete()
     assert Diferencia.objects.filter(tipo="PACIENTE_NO_ENCONTRADO", paciente=None).count() == 1
+
+
+def test_ultimos6_con_ceros_no_da_falso_probable(os_prueba):
+    _fac(os_prueba, "1", "15", "25", "999995")
+    assert cruzar(_pac(_pres(), os_prueba, "1000005")).estado == "NO_ENCONTRADO"
+
+
+def test_orden_con_ceros_a_la_izquierda_sigue_siendo_probable(os_prueba):
+    _fac(os_prueba, "1", "000123456")
+    assert cruzar(_pac(_pres(), os_prueba, "9123456")).estado == "PROBABLE"

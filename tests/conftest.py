@@ -1,8 +1,16 @@
 from pathlib import Path
 
 import pytest
+from django.core.management import call_command
 
 from precios.models import ObraSocial, VersionNBU
+
+
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup, django_db_blocker):
+    """Una vez por sesión: NBU y obras sociales reales (los tests unitarios usan códigos propios)."""
+    with django_db_blocker.unblock():
+        call_command("cargar_datos_iniciales")
 
 
 @pytest.fixture

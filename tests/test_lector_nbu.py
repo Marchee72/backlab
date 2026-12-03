@@ -52,7 +52,7 @@ def test_no_es_pdf():
 def test_cargar_nbu_reemplaza_practicas(db, tmp_path):
     ruta = tmp_path / "nbu.pdf"
     ruta.write_bytes(leer_asset("NBU2012 ACT. 2023.pdf"))
-    v = VersionNBU.objects.create(nombre="2023")
+    v = VersionNBU.objects.get(nombre="2023")  # ya cargada por la fixture de sesión
     PracticaNBU.objects.create(version=v, codigo="669999", ub=Decimal("1"))
     call_command("cargar_nbu", "2023", str(ruta))
     call_command("cargar_nbu", "2023", str(ruta))  # idempotente

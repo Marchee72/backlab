@@ -52,7 +52,7 @@ def test_busqueda_sin_tildes_ni_mayusculas(cliente, con_valor):
     PracticaNBU.objects.create(version=con_valor.version_nbu, codigo="669004", descripcion="Ácido quimérico", ub=D("2"))
     r = cliente.get(URL, {"q": "acido QUIMERICO"})
     assert [p["codigo"] for p in r.context["resultados"]] == ["669004"]
-    assert [p["codigo"] for p in cliente.get(URL, {"q": "66900"}).context["resultados"]][:1] == ["669001"]
+    assert [p["codigo"] for p in cliente.get(URL, {"q": "6690"}).context["resultados"]][:1] == ["669001"]
 
 
 def test_codigo_desconocido_se_ignora(cliente, con_valor):

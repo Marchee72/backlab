@@ -119,7 +119,7 @@ def presupuesto(request):
                 if p.codigo in vistos:
                     continue
                 vistos.add(p.codigo)
-                if p.codigo.startswith(qc) or all(w in normalizar(p.descripcion) for w in nq.split()):
+                if p.codigo.startswith((qc, q)) or all(w in normalizar(p.descripcion) for w in nq.split()):
                     resultados.append({"codigo": p.codigo, "descripcion": p.descripcion,
                                        "elegido": p.codigo in ubs, "agregar": url(elegidos + [p.codigo])})
         resultados.sort(key=lambda r: r["codigo"])

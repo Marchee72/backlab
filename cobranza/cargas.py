@@ -153,6 +153,10 @@ def recalcular_factura(factura: Factura) -> None:
         cerrar_obsoletas(prefijo, vigentes)
 
 
+class ExcepcionConflicto(Exception):
+    """Ya hay una excepción con el mismo `desde` y otro valor: no se pisa en silencio."""
+
+
 @transaction.atomic
 def crear_excepcion_desde_diferencia(diferencia: Diferencia, usuario) -> ExcepcionUB:
     """Fija la U.B. implícita (o el precio) del código de la diferencia y recalcula las facturas afectadas."""
@@ -168,18 +172,34 @@ def crear_excepcion_desde_diferencia(diferencia: Diferencia, usuario) -> Excepci
         datos = {"ub": ub}
     else:
         datos = {"precio_fijo": p.importe}
+    previa = ExcepcionUB.objects.filter(obra_social=os_, codigo_nbu=p.codigo_nbu, desde=desde).first()
+    if previa:
+        if (previa.ub, previa.precio_fijo) != (datos.get("ub"), datos.get("precio_fijo")):
+            valor = f"{previa.ub:.4f} U.B.".replace(".", ",") if previa.ub is not None else pesos(previa.precio_fijo)
+            raise ExcepcionConflicto(
+                f"Ya existe una excepción para {p.codigo} desde {desde:%d/%m/%Y} con {valor}; editala en Configuración")
+        exc = previa  # idempotente: solo se recalcula
+    else:
+        exc = _guardar_excepcion(os_, p, desde, factura, datos, usuario)
+    for f in Factura.objects.filter(obra_social=os_, periodo__gte=desde):
+        recalcular_factura(f)
+    return exc
+
+
+def _guardar_excepcion(os_, p, desde, factura, datos, usuario):
     exc = ExcepcionUB(obra_social=os_, codigo_nbu=p.codigo_nbu, desde=desde,
                       nota=f"Creada desde factura {factura.numero}", **datos)
     if usuario is not None:
         exc._history_user = usuario
     exc._change_reason = f"Asistente de excepciones, factura {factura.numero}"
     exc.save()
-    for f in Factura.objects.filter(obra_social=os_, periodo__gte=desde):
-        recalcular_factura(f)
     return exc
 
 
 def marcar_error_ctb(diferencia: Diferencia, nota: str) -> None:
-    diferencia.estado = "PENDIENTE"
-    diferencia.nota = f"Error del CTB: {nota}".strip()
+    if not nota or not nota.strip():
+        raise ValueError("La nota es obligatoria")
+    if diferencia.estado != "RECLAMADA":  # una reclamada no vuelve a pendiente
+        diferencia.estado = "PENDIENTE"
+    diferencia.nota = f"Error del CTB: {nota.strip()}"
     diferencia.save(update_fields=["estado", "nota"])

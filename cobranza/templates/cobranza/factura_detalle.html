@@ -12,22 +12,22 @@
 <table>
   <thead><tr><th>Código</th><th>Descripción</th><th class="derecha">Cant.</th><th class="derecha">U.B. esperada</th><th class="derecha">U.B. implícita</th><th>Acción</th></tr></thead>
   <tbody>
-  {% for g in grupos %}
+  {% for g in grupos %}{% with k=forloop.counter %}
   <tr>
     <td>{{ g.codigo }}</td><td>{{ g.descripcion }}{% if g.nota %}<br><span class="nota">{{ g.nota }}</span>{% endif %}</td>
     <td class="derecha">{{ g.cantidad }}</td>
     <td class="derecha">{{ g.ub_esperada|default_if_none:"—" }}</td>
-    <td class="derecha">{{ g.ub_implicita|floatformat:2|default:"—" }}</td>
+    <td class="derecha">{{ g.ub_implicita|floatformat:4|default:"—" }}</td>
     <td>
-      <form method="post" action="{% url 'cobranza:crear_excepcion' factura.pk g.codigo %}">{% csrf_token %}
+      <form method="post" action="{% url 'cobranza:crear_excepcion' factura.pk g.codigo %}">{% csrf_token %}{% if g.ub_implicita is not None %}<input type="hidden" name="ub" value="{{ g.ub_implicita|stringformat:"s" }}">{% endif %}
         <button class="enlace" type="submit">Crear excepción</button></form>
-      <form method="post" action="{% url 'cobranza:error_ctb' factura.pk g.codigo %}">{% csrf_token %}
-        <label class="nota" for="nota-{{ g.codigo }}">Nota</label>
-        <input type="text" id="nota-{{ g.codigo }}" name="nota" required maxlength="200">
+      <form method="post" action="{% url 'cobranza:error_ctb' factura.pk g.codigo %}">{% csrf_token %}{% if g.ub_implicita is not None %}<input type="hidden" name="ub" value="{{ g.ub_implicita|stringformat:"s" }}">{% endif %}
+        <label class="nota" for="nota-{{ k }}">Nota</label>
+        <input type="text" id="nota-{{ k }}" name="nota" required maxlength="200">
         <button class="enlace" type="submit">Es error del CTB</button></form>
     </td>
   </tr>
-  {% endfor %}
+  {% endwith %}{% endfor %}
   </tbody>
 </table>
 </div>

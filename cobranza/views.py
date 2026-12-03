@@ -8,11 +8,13 @@ from core.errores import ArchivoInvalido
 from core.models import ArchivoSubido
 from precios.models import ObraSocial, VersionNBU
 
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
 from control.models import Diferencia
 from precios.servicios import valor_ub
 
 from .cargas import (
-    FacturaExistente, ObraSocialDesconocida, cargar_factura, crear_excepcion_desde_diferencia, marcar_error_ctb,
+    ExcepcionConflicto, FacturaExistente, ObraSocialDesconocida, cargar_factura, crear_excepcion_desde_diferencia, marcar_error_ctb,
     vista_previa_factura)
 from .models import Factura
 
@@ -104,38 +106,55 @@ def confirmar(request):
     return redirect("inicio")  # Task 11: lista de facturas para lotes de varias
 
 
-def _precio_del_grupo(factura, codigo):
-    return (Diferencia.objects.filter(factura=factura, tipo="PRECIO", prestacion__codigo=codigo)
-            .exclude(estado="RESUELTA").select_related("prestacion").order_by("prestacion__fecha", "prestacion__renglon"))
+def _filas(factura):
+    """Diferencias PRECIO abiertas agrupadas por (código, U.B. implícita a 4 decimales)."""
+    difs = (Diferencia.objects.filter(factura=factura, tipo="PRECIO").exclude(estado="RESUELTA")
+            .select_related("prestacion").order_by("prestacion__codigo", "prestacion__fecha", "prestacion__renglon"))
+    filas = {}
+    for d in difs:
+        p = d.prestacion
+        valor = valor_ub(factura.obra_social, p.fecha)
+        impl = (p.importe / valor).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP) if valor else None
+        f = filas.setdefault((p.codigo, impl), {
+            "codigo": p.codigo, "descripcion": p.descripcion, "cantidad": 0, "ub_esperada": p.ub_esperada,
+            "ub_implicita": impl, "nota": d.nota, "difs": []})
+        f["cantidad"] += 1
+        f["difs"].append(d)
+    return list(filas.values())
+
+
+def _fila(request, factura, codigo):
+    """La fila que eligió el usuario (campo `ub`); sin él, la primera del código."""
+    filas = [f for f in _filas(factura) if f["codigo"] == codigo]
+    ub = request.POST.get("ub", "")
+    for f in filas:
+        if ub and f["ub_implicita"] is not None and f["ub_implicita"] == Decimal(ub):
+            return f
+    return filas[0] if filas and not ub else None
 
 
 def factura(request, pk):
     f = get_object_or_404(Factura.objects.select_related("obra_social"), pk=pk)
-    grupos = {}
-    difs = (Diferencia.objects.filter(factura=f, tipo="PRECIO").exclude(estado="RESUELTA")
-            .select_related("prestacion").order_by("prestacion__codigo", "prestacion__fecha", "prestacion__renglon"))
-    for d in difs:
-        p = d.prestacion
-        g = grupos.get(p.codigo)
-        if g is None:
-            valor = valor_ub(f.obra_social, p.fecha)
-            g = grupos[p.codigo] = {
-                "codigo": p.codigo, "descripcion": p.descripcion, "cantidad": 0, "ub_esperada": p.ub_esperada,
-                "ub_implicita": p.importe / valor if valor else None, "nota": d.nota}
-        g["cantidad"] += 1
-    return render(request, "cobranza/factura_detalle.html", {"factura": f, "grupos": grupos.values()})
+    return render(request, "cobranza/factura_detalle.html", {"factura": f, "grupos": _filas(f)})
 
 
 @require_POST
 def crear_excepcion(request, pk, codigo):
     f = get_object_or_404(Factura, pk=pk)
-    d = _precio_del_grupo(f, codigo).first()
-    if d is None:
+    try:
+        fila = _fila(request, f, codigo)
+    except InvalidOperation:
+        fila = None
+    if fila is None:
         messages.error(request, f"No hay renglones del código {codigo} que no cierren.")
     else:
-        exc = crear_excepcion_desde_diferencia(d, request.user)
-        dato = f"{exc.ub:.4f}".replace(".", ",") + " U.B." if exc.ub is not None else "precio fijo"
-        messages.success(request, f"Excepción creada para {codigo} ({dato}, desde {exc.desde:%d/%m/%Y}). Se recalcularon las facturas de {f.obra_social.nombre}.")
+        try:
+            exc = crear_excepcion_desde_diferencia(fila["difs"][0], request.user)
+        except ExcepcionConflicto as e:
+            messages.error(request, str(e))
+        else:
+            dato = f"{exc.ub:.4f}".replace(".", ",") + " U.B." if exc.ub is not None else "precio fijo"
+            messages.success(request, f"Excepción creada para {codigo} ({dato}, desde {exc.desde:%d/%m/%Y}). Se recalcularon las facturas de {f.obra_social.nombre}.")
     return redirect("cobranza:factura", pk=f.pk)
 
 
@@ -143,11 +162,16 @@ def crear_excepcion(request, pk, codigo):
 def error_ctb(request, pk, codigo):
     f = get_object_or_404(Factura, pk=pk)
     nota = request.POST.get("nota", "").strip()
+    try:
+        fila = _fila(request, f, codigo)
+    except InvalidOperation:
+        fila = None
     if not nota:
         messages.error(request, "Escribí una nota para marcar el error del CTB.")
+    elif fila is None:
+        messages.error(request, f"No hay renglones del código {codigo} que no cierren.")
     else:
-        difs = list(_precio_del_grupo(f, codigo))
-        for d in difs:
+        for d in fila["difs"]:
             marcar_error_ctb(d, nota)
-        messages.success(request, f"{len(difs)} renglón(es) del código {codigo} marcados como error del CTB.")
+        messages.success(request, f"{len(fila['difs'])} renglón(es) del código {codigo} marcados como error del CTB.")
     return redirect("cobranza:factura", pk=f.pk)

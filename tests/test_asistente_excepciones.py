@@ -3,8 +3,10 @@ from decimal import Decimal
 
 from django.urls import reverse
 
+import pytest
+
 from cobranza.cargas import (
-    cargar_factura, crear_excepcion_desde_diferencia, marcar_error_ctb, recalcular_factura)
+    ExcepcionConflicto, cargar_factura, crear_excepcion_desde_diferencia, marcar_error_ctb, recalcular_factura)
 from cobranza.models import Factura, Prestacion
 from precios.models import ExcepcionUB, PracticaNBU, ValorUB
 
@@ -94,3 +96,76 @@ def test_confirmar_redirige_al_detalle(subir, admin_client):
     r = admin_client.post(reverse("cobranza:confirmar"), {"archivo": a.id})
     f = Factura.objects.get()
     assert r.status_code == 302 and r.url == reverse("cobranza:factura", args=[f.id])
+
+
+def _factura_dos_ub(os_prueba):
+    f = _factura_simple(os_prueba, date(2025, 3, 10), Decimal("3000.00"))  # 4 U.B.
+    Prestacion.objects.create(
+        factura=f, renglon=2, fecha=date(2025, 3, 11), orden="2", afiliado="B", codigo="0001", descripcion="D",
+        importe=Decimal("3750.00"))  # 5 U.B.
+    Prestacion.objects.create(
+        factura=f, renglon=3, fecha=date(2025, 3, 12), orden="3", afiliado="C", codigo="0001", descripcion="D",
+        importe=Decimal("3750.00"))
+    f.total = Decimal("10500.00")
+    f.save()
+    recalcular_factura(f)
+    return f
+
+
+def test_grupos_por_ub_implicita(os_prueba, admin_client):
+    f = _factura_dos_ub(os_prueba)
+    html = admin_client.get(reverse("cobranza:factura", args=[f.id])).content.decode()
+    assert "4,0000" in html and "5,0000" in html
+    url = reverse("cobranza:crear_excepcion", args=[f.id, "0001"])
+    admin_client.post(url, {"ub": "5.0000"})
+    pend = f.diferencias.filter(tipo="PRECIO", estado="PENDIENTE")
+    assert [d.prestacion.renglon for d in pend] == [1]  # la fila de 4 U.B. sigue intacta
+    html = admin_client.get(reverse("cobranza:factura", args=[f.id])).content.decode()
+    assert ('name="ub" value="4.0000"' in html) and ('name="ub" value="5.0000"' not in html)
+
+
+def test_crear_dos_veces_es_idempotente(os_prueba):
+    f = _factura_simple(os_prueba, date(2025, 3, 10), Decimal("3750.00"))
+    d = f.diferencias.get(tipo="PRECIO")
+    a = crear_excepcion_desde_diferencia(d, None)
+    b = crear_excepcion_desde_diferencia(d, None)
+    assert a.pk == b.pk and ExcepcionUB.objects.filter(obra_social=os_prueba).count() == 1
+
+
+def test_excepcion_en_conflicto_no_crea_otra(os_prueba, admin_client):
+    f = _factura_dos_ub(os_prueba)
+    d4, d5 = f.diferencias.filter(tipo="PRECIO").order_by("prestacion__renglon")[:2]
+    crear_excepcion_desde_diferencia(d5, None)
+    d4.refresh_from_db()
+    with pytest.raises(ExcepcionConflicto):
+        crear_excepcion_desde_diferencia(d4, None)
+    assert ExcepcionUB.objects.filter(obra_social=os_prueba).count() == 1
+    r = admin_client.post(reverse("cobranza:crear_excepcion", args=[f.id, "0001"]), {"ub": "4.0000"}, follow=True)
+    assert "Ya existe una excepción para 0001 desde 01/03/2025" in r.content.decode()
+    assert ExcepcionUB.objects.filter(obra_social=os_prueba).count() == 1
+
+
+def test_nota_ctb_sobrevive_recalculo(subir):
+    f = cargar_factura(subir(PAMI))
+    d = f.diferencias.filter(tipo="PRECIO").first()
+    marcar_error_ctb(d, "confirmado")
+    recalcular_factura(f)
+    d.refresh_from_db()
+    assert d.nota.startswith("Error del CTB") and d.estado == "PENDIENTE"
+
+
+def test_error_ctb_no_baja_reclamada(subir):
+    f = cargar_factura(subir(PAMI))
+    d = f.diferencias.filter(tipo="PRECIO").first()
+    d.estado = "RECLAMADA"
+    d.save()
+    marcar_error_ctb(d, "ojo")
+    d.refresh_from_db()
+    assert d.estado == "RECLAMADA" and d.nota == "Error del CTB: ojo"
+
+
+@pytest.mark.parametrize("nota", ["", "   "])
+def test_error_ctb_nota_vacia(subir, nota):
+    f = cargar_factura(subir(PAMI))
+    with pytest.raises(ValueError):
+        marcar_error_ctb(f.diferencias.filter(tipo="PRECIO").first(), nota)

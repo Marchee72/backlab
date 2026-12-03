@@ -1,0 +1,33 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos static %}
+{% block filtros %}
+<label>Obra social
+  <select name="grupo"><option value="">Todas</option>{% for g in grupos %}<option{% if g == grupo %} selected{% endif %}>{{ g }}</option>{% endfor %}</select>
+</label>
+{% endblock %}
+{% block tabla %}
+<p class="nota">Cada mes agrupa las facturas por su período. Cobrado = pagos, reajustes y ajustes de esas facturas, sea cual sea la fecha en que entraron. Hacé clic en un punto para ver el resumen de ese mes.{% if aproximado %} ≈ marca costos aproximados.{% endif %}</p>
+<div class="grafico"><canvas data-grafico="lineas" data-datos="datos-evolucion" role="img" aria-label="Facturado, cobrado y ganancia por mes. Los datos están en la tabla de abajo."></canvas></div>
+{{ datos|json_script:"datos-evolucion" }}
+<details class="ver-datos">
+  <summary>ver datos</summary>
+  <div class="tabla-scroll">
+  <table>
+    <thead><tr><th>Mes</th><th class="derecha">Facturado</th><th class="derecha">Cobrado</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th><th>Resumen</th></tr></thead>
+    <tbody>
+    {% for m in meses %}
+    <tr><td>{{ m.mes|date:"m/Y" }}</td><td class="derecha">{{ m.facturado|pesos }}</td><td class="derecha cobrado">{{ m.cobrado|pesos }}</td>
+      <td class="derecha">{% if m.aproximado %}≈ {% endif %}{{ m.costo|pesos }}</td>
+      <td class="derecha{% if m.ganancia < 0 %} vencido{% endif %}">{% if m.aproximado %}≈ {% endif %}{{ m.ganancia|pesos }}</td>
+      <td class="derecha">{% if m.aproximado %}≈ {% endif %}{{ m.margen|porcentaje }}</td>
+      <td><a href="{% url 'metricas:resumen' %}?mes={{ m.mes|date:'Y-m' }}">Ver mes</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'core/vendor/chart.umd.min.js' %}"></script>
+<script src="{% static 'core/graficos.js' %}"></script>
+{% endblock %}

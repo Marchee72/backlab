@@ -1,0 +1,20 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block tabla %}
+{% if filas %}
+<p class="nota">Por obra social, con las facturas del período (históricas incluidas). El primer pago es el movimiento PAGO más antiguo de cada factura; las facturas sin pago cuentan en el saldo pendiente pero no en el porcentaje ni en los días. Días = desde el último día del período hasta ese pago.</p>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Obra social</th><th class="derecha">Facturas</th><th class="derecha">Con pago</th><th class="derecha">% prom. 1.er pago</th><th class="derecha">Mínimo</th><th class="derecha">Máximo</th><th class="derecha">Días prom.</th><th class="derecha">Débitos</th><th class="derecha">Reajustes</th><th class="derecha">Saldo pendiente</th></tr></thead>
+  <tbody>
+  {% for o in filas %}
+  <tr><td>{{ o.grupo }}</td><td class="derecha">{{ o.facturas }}</td><td class="derecha">{{ o.con_pago }}</td>
+    <td class="derecha">{{ o.pct_promedio|porcentaje }}</td><td class="derecha">{{ o.pct_minimo|porcentaje }}</td><td class="derecha">{{ o.pct_maximo|porcentaje }}</td>
+    <td class="derecha">{% if o.dias_promedio is None %}—{% else %}{{ o.dias_promedio|floatformat:1 }}{% endif %}</td>
+    <td class="derecha">{{ o.debitos|pesos }}</td><td class="derecha">{{ o.reajustes|pesos }}</td><td class="derecha">{{ o.saldo_pendiente|pesos }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">No hay facturas en este período.</p>{% endif %}
+{% endblock %}

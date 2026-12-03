@@ -39,5 +39,6 @@
 </header>
 <main class="pagina">
 {% for m in messages %}<p class="mensaje" role="status">{{ m }}</p>{% endfor %}{% block contenido %}{% endblock %}</main>
+{% block scripts %}{% endblock %}
 </body>
 </html>

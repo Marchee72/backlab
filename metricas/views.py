@@ -2,9 +2,11 @@ from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.shortcuts import render
+from django.urls import reverse
 
 from cobranza.models import Factura
 from core.exportar import respuesta_xlsx
+from precios.models import ObraSocial
 
 from . import calculos as c
 
@@ -155,3 +157,65 @@ def atendio(request):
         return (["Atendió", "Pacientes presentados", "Importe liquidado"], [[a.etiqueta, a.pacientes, a.liquidado] for a in x["filas"]])
     return _pantalla(request, "atendio", "Por quién atendió", "metricas/atendio.html",
                      lambda d, h: {"filas": c.por_quien_atendio(d, h)}, tabla)
+
+
+def _num(x):
+    return None if x is None else float(x)
+
+
+def evolucion(request):
+    g = request.GET
+
+    def ctx(d, h):
+        grupo = g.get("grupo") or None
+        meses = c.evolucion_mensual(d, h, grupo)
+        resumen_url = reverse("metricas:resumen")
+        datos = {
+            "etiquetas": [f"{m.mes:%m/%Y}" for m in meses],
+            "urls": [f"{resumen_url}?mes={m.mes:%Y-%m}" for m in meses],
+            "series": [
+                {"nombre": "Facturado", "valores": [_num(m.facturado) for m in meses], "color": "noche"},
+                {"nombre": "Cobrado", "valores": [_num(m.cobrado) for m in meses], "color": "cobrado"},
+                {"nombre": "Ganancia", "valores": [_num(m.ganancia) for m in meses], "color": "tinta-suave",
+                 "negativo": "vencido", "punteado": True, "aprox": [m.aproximado for m in meses]}]}
+        grupos = ObraSocial.objects.exclude(grupo="").order_by("grupo").values_list("grupo", flat=True).distinct()
+        return {"meses": meses, "datos": datos, "grupos": list(grupos), "grupo": grupo or "",
+                "aproximado": any(m.aproximado for m in meses)}
+
+    def tabla(x):
+        return (["Mes", "Facturado", "Cobrado", "Costo", "Ganancia", "Margen %"],
+                [[f"{m.mes:%m/%Y}", m.facturado, m.cobrado, m.costo, m.ganancia, _pct(m.margen)] for m in x["meses"]])
+    return _pantalla(request, "evolucion", "Evolución mensual", "metricas/evolucion.html", ctx, tabla)
+
+
+def pagos(request):
+    def tabla(x):
+        return (["Obra social", "Facturas", "Con pago", "% promedio del primer pago", "% mínimo", "% máximo",
+                 "Días promedio hasta el primer pago", "Débitos", "Reajustes", "Saldo pendiente"],
+                [[o.grupo, o.facturas, o.con_pago, _pct(o.pct_promedio), _pct(o.pct_minimo), _pct(o.pct_maximo),
+                  None if o.dias_promedio is None else round(o.dias_promedio, 1), o.debitos, o.reajustes,
+                  o.saldo_pendiente] for o in x["filas"]])
+    return _pantalla(request, "pagos", "Comportamiento de pago", "metricas/pagos.html",
+                     lambda d, h: {"filas": c.comportamiento_pago(d, h)}, tabla)
+
+
+def rankings(request):
+    g = request.GET
+    criterio = "ganancia" if g.get("criterio") == "ganancia" else "cantidad"
+
+    def ctx(d, h):
+        fs = c.filas(d, h)
+        por_ganancia, por_margen = c.ranking_obras_sociales(fs, (d, h))
+        return {"por_ganancia": por_ganancia, "por_margen": por_margen,
+                "ordenes": [("Por ganancia", por_ganancia), ("Por margen", por_margen)], "pedidos": c.analisis_mas_pedidos(fs, criterio),
+                "criterio": criterio}
+
+    def tabla(x):
+        if g.get("tabla") == "pedidos":
+            return (["Código", "Descripción", "Cantidad", "Facturado total", "Ganancia total", "Margen %", "Resultado"],
+                    [[a.codigo, a.descripcion, a.cantidad, a.facturado_total, a.ganancia_total, _pct(a.margen), a.resultado]
+                     for a in x["pedidos"]])
+        orden = x["por_margen"] if g.get("tabla") == "margen" else x["por_ganancia"]
+        return (["Obra social", "Facturado", "Costo", "Ganancia", "Margen %", "Valor U.B. vigente hoy"],
+                [[o.grupo, o.total_facturado, o.costo, o.ganancia, _pct(o.margen), o.valor_ub] for o in orden])
+    return _pantalla(request, "rankings", "Rankings", "metricas/rankings.html", ctx, tabla)

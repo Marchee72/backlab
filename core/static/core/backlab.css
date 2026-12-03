@@ -121,3 +121,10 @@ tr.vencida td { background: color-mix(in srgb, var(--vencido) 8%, var(--papel));
 
 /* métricas */
 .acciones a[aria-current="page"] { color: var(--noche); font-weight: 800; text-decoration: none; }
+
+/* gráficos: alto fijo para que no desborden ni salten */
+.grafico { position: relative; height: 320px; max-width: 100%; margin: 8px 0 12px; }
+.grafico canvas { max-width: 100%; }
+details.ver-datos { margin: 0 0 24px; }
+details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--accion); padding: 6px 0; }
+@media (max-width: 600px) { .grafico { height: 260px; } }

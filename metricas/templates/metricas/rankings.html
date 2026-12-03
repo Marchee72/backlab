@@ -1,0 +1,43 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block filtros %}
+<label>Más pedidos por
+  <select name="criterio"><option value="cantidad"{% if criterio == 'cantidad' %} selected{% endif %}>Cantidad</option><option value="ganancia"{% if criterio == 'ganancia' %} selected{% endif %}>Ganancia</option></select>
+</label>
+{% endblock %}
+{% block exportar %}<a href="?{{ qs_export }}&tabla=ganancia">Exportar por ganancia</a> <a href="?{{ qs_export }}&tabla=margen">Exportar por margen</a> <a href="?{{ qs_export }}&tabla=pedidos">Exportar más pedidos</a>{% endblock %}
+{% block tabla %}
+{% if por_ganancia %}
+<p class="nota">El valor U.B. es el vigente hoy, no el de cada prestación. Las obras sociales sin costo calculable van al final del orden por margen. ≈ marca costos aproximados.</p>
+{% for titulo_t, filas_t in ordenes %}
+<h2>{{ titulo_t }}</h2>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>#</th><th>Obra social</th><th class="derecha">Facturado</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th><th class="derecha">U.B. vigente hoy</th></tr></thead>
+  <tbody>
+  {% for o in filas_t %}
+  <tr><td>{{ forloop.counter }}</td><td>{{ o.grupo }}</td><td class="derecha">{{ o.total_facturado|pesos }}</td>
+    <td class="derecha">{% if o.aproximado %}≈ {% endif %}{{ o.costo|pesos }}</td>
+    <td class="derecha{% if o.ganancia < 0 %} vencido{% endif %}">{% if o.aproximado %}≈ {% endif %}{{ o.ganancia|pesos }}</td>
+    <td class="derecha">{% if o.aproximado %}≈ {% endif %}{{ o.margen|porcentaje }}</td><td class="derecha">{{ o.valor_ub|pesos }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endfor %}
+<h2>Análisis más pedidos (por {{ criterio }})</h2>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Código</th><th>Descripción</th><th class="derecha">Cant.</th><th class="derecha">Facturado</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th><th>Resultado</th></tr></thead>
+  <tbody>
+  {% for a in pedidos %}
+  <tr><td>{{ a.codigo }}</td><td>{{ a.descripcion }}</td><td class="derecha">{{ a.cantidad }}</td><td class="derecha">{{ a.facturado_total|pesos }}</td>
+    <td class="derecha{% if a.resultado == 'PIERDE' %} vencido{% endif %}">{% if a.aproximado %}≈ {% endif %}{{ a.ganancia_total|pesos }}</td>
+    <td class="derecha">{% if a.aproximado %}≈ {% endif %}{{ a.margen|porcentaje }}</td>
+    <td>{% if a.resultado == 'PIERDE' %}<b class="vencido">PIERDE</b>{% else %}{{ a.resultado }}{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">No hay prestaciones en este período.</p>{% endif %}
+{% endblock %}

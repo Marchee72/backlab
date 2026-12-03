@@ -2,18 +2,21 @@
 # ponytail: agregación en memoria; pasar a agregados SQL si se superan ~50k prestaciones por consulta.
 """
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db.models import Q
 from django.utils import timezone
 
-from cobranza.estados import estado_de
+from cobranza.estados import COBRO, estado_de
 from cobranza.models import Factura, Prestacion
 from control.models import Diferencia
 from pacientes.cruce import construir_indice, cruzar
 from pacientes.models import PacientePresentado
+from precios.models import ObraSocial
+from precios.servicios import valor_ub
 from precios.turner import costos_turner
 
 CERO = Decimal(0)
@@ -155,6 +158,7 @@ class FilaOS:
     control: Decimal  # suma de |suma de renglones − total| por factura: los errores no se compensan
     aproximado: bool
     facturas_con_diferencia: str = ""  # números de las facturas cuyo control no da cero
+    valor_ub: Decimal | None = None  # solo en `ranking_obras_sociales`
 
 
 def por_obra_social(fs, periodo: tuple[date, date]) -> list[FilaOS]:
@@ -237,3 +241,104 @@ def por_quien_atendio(desde: date, hasta: date) -> list[FilaAtendio]:
 def celdas_aproximadas(fs) -> set:
     """{(código, obra social)} cuya ganancia usa algún costo aproximado."""
     return {(f.codigo, f.grupo_os) for f in fs if f.ganancia is not None and f.aproximado}
+
+
+@dataclass
+class FilaMes:
+    mes: date
+    facturado: Decimal
+    cobrado: Decimal
+    costo: Decimal
+    ganancia: Decimal
+    margen: Decimal | None
+    aproximado: bool
+
+
+def _meses(desde: date, hasta: date):
+    m = desde.replace(day=1)
+    while m <= hasta:
+        yield m
+        m = (m + timedelta(days=32)).replace(day=1)
+
+
+def evolucion_mensual(desde: date, hasta: date, grupo: str | None = None) -> list[FilaMes]:
+    """Un renglón por mes de [desde, hasta] (con ceros si no hay facturas), agrupando por `periodo` de la factura.
+    Cobrado = PAGO + REAJUSTE + AJUSTE de esas facturas, sin importar la fecha del movimiento."""
+    fs = [f for f in filas(desde, hasta) if grupo is None or f.grupo_os == grupo]
+    facs = {fac.pk: fac for fac in Factura.objects.filter(pk__in={f.factura_id for f in fs}).prefetch_related("movimientos")}
+    cobrado, por_mes = defaultdict(Decimal), defaultdict(list)
+    for fac in facs.values():
+        cobrado[fac.periodo.replace(day=1)] += _suma(m.importe for m in fac.movimientos.all() if m.tipo in COBRO)
+    for f in fs:
+        por_mes[facs[f.factura_id].periodo.replace(day=1)].append(f)
+    out = []
+    for m in _meses(desde, hasta):
+        g = por_mes[m]
+        con = [f for f in g if f.ganancia is not None]
+        fact_con = _suma(f.facturado for f in con)
+        ganancia = _suma(f.ganancia for f in con)
+        out.append(FilaMes(m, _suma(f.facturado for f in g), cobrado[m], _suma(f.costo for f in con), ganancia,
+                           _margen(ganancia, fact_con), any(f.aproximado for f in con)))
+    return out
+
+
+@dataclass
+class FilaPagoOS:
+    grupo: str
+    facturas: int
+    con_pago: int
+    pct_promedio: Decimal | None  # primer PAGO / total de la factura
+    pct_minimo: Decimal | None
+    pct_maximo: Decimal | None
+    dias_promedio: Decimal | None  # último día del período -> primer PAGO
+    debitos: Decimal
+    reajustes: Decimal
+    saldo_pendiente: Decimal
+
+
+def comportamiento_pago(desde: date, hasta: date) -> list[FilaPagoOS]:
+    """Por grupo de obra social, facturas con `periodo` en [desde, hasta], históricas incluidas."""
+    hoy = timezone.localdate()
+    por_grupo = defaultdict(list)
+    for fac in (Factura.objects.filter(periodo__gte=desde, periodo__lte=hasta).select_related("obra_social")
+                .prefetch_related("movimientos")):
+        por_grupo[fac.obra_social.grupo].append(fac)
+    out = []
+    for grupo, facs in sorted(por_grupo.items()):
+        pcts, dias, debitos, reajustes, saldo = [], [], CERO, CERO, CERO
+        for fac in facs:
+            movs = list(fac.movimientos.all())
+            pagos = sorted((m for m in movs if m.tipo == "PAGO"), key=lambda m: (m.fecha, m.pk))
+            if pagos and fac.total:
+                pcts.append(pagos[0].importe / fac.total)
+            if pagos:
+                dias.append((pagos[0].fecha - fac.periodo.replace(day=calendar.monthrange(fac.periodo.year, fac.periodo.month)[1])).days)
+            debitos += _suma(m.importe for m in movs if m.tipo == "DEBITO")
+            reajustes += _suma(m.importe for m in movs if m.tipo == "REAJUSTE")
+            saldo += max(estado_de(fac, hoy).saldo, CERO)
+        out.append(FilaPagoOS(
+            grupo, len(facs), len(dias), sum(pcts, CERO) / len(pcts) if pcts else None, min(pcts, default=None),
+            max(pcts, default=None), Decimal(sum(dias)) / len(dias) if dias else None, debitos, reajustes, saldo))
+    return out
+
+
+def ranking_obras_sociales(fs, periodo: tuple[date, date]):
+    """(por ganancia desc, por margen desc con None al final), con el valor U.B. vigente hoy de cada grupo."""
+    hoy = timezone.localdate()
+    ub = {}
+    for os_ in ObraSocial.objects.order_by("codigo"):  # ponytail: grupos con varias obras sociales muestran la primera con valor
+        v = valor_ub(os_, hoy)
+        if v is not None:
+            ub.setdefault(os_.grupo, v)
+    filas_os = [replace(o, valor_ub=ub.get(o.grupo)) for o in por_obra_social(fs, periodo)]
+    return (sorted(filas_os, key=lambda o: -o.ganancia),
+            sorted(filas_os, key=lambda o: (o.margen is None, -(o.margen or 0))))
+
+
+def analisis_mas_pedidos(fs, criterio: str = "cantidad") -> list[FilaAnalisis]:
+    """Empates por código ascendente. `ganancia` deja al final los análisis sin costo."""
+    if criterio == "cantidad":
+        return sorted(por_analisis(fs), key=lambda a: (-a.cantidad, a.codigo))
+    if criterio == "ganancia":
+        return sorted(por_analisis(fs), key=lambda a: (a.ganancia_total is None, -(a.ganancia_total or 0), a.codigo))
+    raise ValueError(f"criterio desconocido: {criterio}")

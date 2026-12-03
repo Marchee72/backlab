@@ -20,6 +20,10 @@ CERO = re.compile(r"^-?0+(,0+)?$")
 GRUPOS = {"FEDERADA": "MUTUAL FEDERADA"}
 
 
+def monto_vacio(v):
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
 def monto(v):
     """Celda numérica o texto es-AR -> Decimal de 2 decimales; vacío -> None. Texto inválido: ValueError."""
     if v is None or (isinstance(v, str) and not v.strip()):
@@ -124,7 +128,7 @@ class Command(BaseCommand):
         # dos pasadas: primero las facturas, después los reajustes (el resultado no depende del orden de las filas)
         for pasada_reajustes in (False, True):
             for fila, g in filas:
-                if (g["IMPORTE"] is None) != pasada_reajustes:
+                if monto_vacio(g["IMPORTE"]) != pasada_reajustes:
                     continue
                 try:
                     with transaction.atomic():
@@ -159,8 +163,10 @@ class Command(BaseCommand):
         if existente:  # ya cargada (p. ej. desde el .TXT): solo suma las observaciones
             if cancelado and not existente.historica:
                 self.txt_sin_cancelado += 1
-            if obs and obs not in existente.observaciones.splitlines():
-                existente.observaciones = f"{existente.observaciones}\n{obs}".strip()
+            lineas = existente.observaciones.splitlines()
+            nuevas = [x for x in obs.splitlines() if x.strip() and x not in lineas]
+            if nuevas:
+                existente.observaciones = "\n".join(lineas + nuevas)
                 existente.save(update_fields=["observaciones"])
                 self.n["actualizadas"] += 1
             return

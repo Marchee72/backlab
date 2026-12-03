@@ -70,6 +70,10 @@ def test_codigo_nuevo_se_crea(db, tmp_path):
 def test_archivo_invalido_no_toca_lo_existente(db, tmp_path):
     cargar(tmp_path, {"660001": ("A", Decimal("1"))})
     ruta = tmp_path / "f.pdf"
-    with mock.patch(LECTOR, side_effect=ArchivoInvalido("roto")), pytest.raises(CommandError):
+    ruta.write_bytes(b"x")  # existe: solo se ejercita el ArchivoInvalido del lector
+    historial_antes = PracticaNBU.history.count()
+    with mock.patch(LECTOR, side_effect=ArchivoInvalido("roto")) as lector, pytest.raises(CommandError, match="roto"):
         call_command("cargar_nbu", "V", str(ruta))
+    lector.assert_called_once()
     assert PracticaNBU.objects.get().ub == Decimal("1")
+    assert PracticaNBU.history.count() == historial_antes

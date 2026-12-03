@@ -1,7 +1,11 @@
+from datetime import date, datetime, timedelta
+
+from django.conf import settings
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.errores import ArchivoInvalido
@@ -16,7 +20,8 @@ from precios.servicios import valor_ub
 from .cargas import (
     ExcepcionConflicto, FacturaExistente, ObraSocialDesconocida, ReciboExistente, cargar_factura, cargar_recibos, crear_excepcion_desde_diferencia, marcar_error_ctb,
     vista_previa_factura, vista_previa_recibos)
-from .models import Factura, Recibo
+from .estados import ETIQUETAS, estado_de, parsear_importe
+from .models import Factura, Movimiento, Recibo
 
 MAX_BYTES = 2_000_000
 
@@ -112,7 +117,10 @@ def confirmar(request):
             request, f"Factura {f.numero} de {f.obra_social.nombre} cargada: {f.prestaciones.count()} prestaciones, {n} diferencias")
     if len(cargadas) == 1:
         return redirect("cobranza:factura", pk=cargadas[0].pk)
-    return redirect("inicio")  # Task 11: lista de facturas para lotes de varias
+    if cargadas:
+        periodos = sorted(f.periodo for f in cargadas)
+        return redirect(f"{reverse('cobranza:facturas')}?desde={periodos[0]:%Y-%m}&hasta={periodos[-1]:%Y-%m}")
+    return redirect("cobranza:facturas")
 
 
 def _filas(factura):
@@ -142,9 +150,94 @@ def _fila(request, factura, codigo):
     return filas[0] if filas and not ub else None
 
 
+def _mes(texto):
+    try:
+        return datetime.strptime(texto, "%Y-%m").date()
+    except ValueError:
+        return None
+
+
+def facturas(request):
+    g = request.GET
+    desde, hasta = _mes(g.get("desde", "")), _mes(g.get("hasta", ""))
+    qs = Factura.objects.select_related("obra_social").prefetch_related("movimientos")
+    if desde:
+        qs = qs.filter(periodo__gte=desde)
+    if hasta:
+        qs = qs.filter(periodo__lt=(hasta + timedelta(days=32)).replace(day=1))
+    if g.get("grupo"):
+        qs = qs.filter(obra_social__grupo=g["grupo"])
+    hoy = timezone.localdate()
+    filas = [(f, estado_de(f, hoy)) for f in qs.order_by("-periodo", "-numero")]
+    if g.get("estado") in ETIQUETAS:
+        filas = [(f, e) for f, e in filas if e.estado == g["estado"]]
+    totales = {k: sum((getattr(e, k) for _, e in filas), Decimal(0)) for k in ("cobrado", "saldo")}
+    totales["total"] = sum((f.total for f, _ in filas), Decimal(0))
+    return render(request, "cobranza/facturas.html", {
+        "filas": filas, "totales": totales, "estados": ETIQUETAS, "f": g,
+        "grupos": ObraSocial.objects.order_by("grupo").values_list("grupo", flat=True).distinct()})
+
+
 def factura(request, pk):
-    f = get_object_or_404(Factura.objects.select_related("obra_social"), pk=pk)
-    return render(request, "cobranza/factura_detalle.html", {"factura": f, "grupos": _filas(f)})
+    f = get_object_or_404(Factura.objects.select_related("obra_social").prefetch_related("movimientos__creado_por"), pk=pk)
+    return render(request, "cobranza/factura_detalle.html", {
+        "factura": f, "grupos": _filas(f), "estado": estado_de(f, timezone.localdate()),
+        "movimientos": f.movimientos.all(), "prestaciones": f.prestaciones.all(),
+        "tipos": ("REAJUSTE", "DEBITO", "AJUSTE")})
+
+
+@require_POST
+def movimiento(request, pk):
+    f = get_object_or_404(Factura, pk=pk)
+    p = request.POST
+    errores = []
+    if p.get("tipo") not in ("REAJUSTE", "DEBITO", "AJUSTE"):
+        errores.append("Elegí un tipo de movimiento: reajuste, débito o ajuste.")
+    try:
+        fecha = date.fromisoformat(p.get("fecha", ""))
+    except ValueError:
+        errores.append("La fecha no es válida.")
+    try:
+        importe = parsear_importe(p.get("importe", ""))
+        if p.get("tipo") == "DEBITO" and importe < 0:
+            errores.append("Un débito se carga con importe positivo.")
+    except ValueError as e:
+        errores.append(str(e))
+    nota = p.get("nota", "").strip()
+    if not nota:
+        errores.append("La nota es obligatoria: explicá de dónde sale el movimiento.")
+    if errores:
+        for e in errores:
+            messages.error(request, e)
+    else:
+        Movimiento.objects.create(
+            factura=f, remito=f.numero, profesional_codigo=f.profesional_codigo, os_codigo=f.obra_social.codigo,
+            tipo=p["tipo"], fecha=fecha, importe=importe, nota=nota, creado_por=request.user)
+        messages.success(request, "Movimiento cargado.")
+    return redirect("cobranza:factura", pk=pk)
+
+
+@require_POST
+def factura_datos(request, pk):
+    f = get_object_or_404(Factura, pk=pk)
+    try:
+        nueva = date.fromisoformat(request.POST.get("fecha_recepcion", ""))
+    except ValueError:
+        messages.error(request, "La fecha de recepción no es válida.")
+        return redirect("cobranza:factura", pk=pk)
+    with transaction.atomic():
+        anterior = f.fecha_recepcion
+        f.observaciones = request.POST.get("observaciones", "").strip()
+        f.fecha_recepcion = nueva
+        f.save(update_fields=["observaciones", "fecha_recepcion"])
+        if nueva != anterior:
+            f.diferencias.update(fecha_limite_reclamo=nueva + timedelta(days=settings.BACKLAB_DIAS_RECLAMO))
+            messages.success(
+                request, f"Fecha de recepción cambiada de {anterior:%d/%m/%Y} a {nueva:%d/%m/%Y} por {request.user.get_username()}; "
+                         "se recalcularon las fechas límite de reclamo.")
+        else:
+            messages.success(request, "Datos guardados.")
+    return redirect("cobranza:factura", pk=pk)
 
 
 @require_POST

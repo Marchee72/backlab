@@ -21,7 +21,7 @@
   <nav class="menu" aria-label="Principal">
     {% with actual=request.resolver_match.url_name %}
     <a href="{% url 'inicio' %}"{% if actual == 'inicio' %} class="on" aria-current="page"{% endif %}>Inicio</a>
-    <a href="{% url 'cobranza:subir' %}"{% if request.resolver_match.app_name == 'cobranza' and 'recibo' not in actual %} class="on" aria-current="page"{% endif %}>Facturas</a>
+    <a href="{% url 'cobranza:facturas' %}"{% if request.resolver_match.app_name == 'cobranza' and 'recibo' not in actual %} class="on" aria-current="page"{% endif %}>Facturas</a>
     <a href="{% url 'cobranza:subir_recibo' %}"{% if 'recibo' in actual %} class="on" aria-current="page"{% endif %}>Recibos</a>
     <a href="#">Diferencias</a>
     <a href="#">Pacientes</a>

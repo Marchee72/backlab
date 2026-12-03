@@ -44,6 +44,10 @@ class Prestacion(models.Model):
         verbose_name_plural = "prestaciones"
 
     @property
+    def diferencia(self):
+        return self.importe - self.importe_esperado
+
+    @property
     def codigo_nbu(self) -> str:
         return "66" + self.codigo
 

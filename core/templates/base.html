@@ -1,0 +1,41 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Inicio{% endblock %} · backlab · {{ laboratorio.nombre }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'core/backlab.css' %}">
+</head>
+<body>
+<header class="membrete">
+  <div class="marca">
+    {% if laboratorio.tiene_logo %}<img class="logo" src="{% url 'core:logo' %}" alt="">{% else %}<span class="logo logo-iniciales" aria-hidden="true">{{ laboratorio.nombre|slice:":2"|upper }}</span>{% endif %}
+    <div class="nombre"><b>{{ laboratorio.nombre }}</b><span>backlab</span></div>
+  </div>
+  {% if user.is_authenticated %}
+  <input type="checkbox" id="menu-toggle" class="menu-toggle">
+  <label for="menu-toggle" class="menu-boton">Menú</label>
+  <nav class="menu" aria-label="Principal">
+    {% with actual=request.resolver_match.url_name %}
+    <a href="{% url 'inicio' %}"{% if actual == 'inicio' %} class="on" aria-current="page"{% endif %}>Inicio</a>
+    <a href="#">Facturas</a>
+    <a href="#">Recibos</a>
+    <a href="#">Diferencias</a>
+    <a href="#">Pacientes</a>
+    <a href="#">Derivaciones</a>
+    <a href="#">Métricas</a>
+    <a href="#">Presupuesto</a>
+    <a href="/admin/">Configuración</a>
+    {% endwith %}
+  </nav>
+  <form class="usuario" method="post" action="{% url 'logout' %}">{% csrf_token %}
+    <span>{{ user.get_username }}</span> <button type="submit">Salir</button>
+  </form>
+  {% endif %}
+</header>
+<main class="pagina">{% block contenido %}{% endblock %}</main>
+</body>
+</html>

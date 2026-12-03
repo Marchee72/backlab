@@ -1,19 +1,22 @@
 from django.contrib import admin
+from django.urls import reverse
+from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
 
 from .models import ExcepcionUB, ObraSocial, PracticaNBU, ValorUB, VersionNBU
 
 
-class PracticaInline(admin.TabularInline):
-    model = PracticaNBU
-    extra = 0
-    show_change_link = True
-
-
 @admin.register(VersionNBU)
 class VersionNBUAdmin(SimpleHistoryAdmin):
     list_display = ('nombre', 'base')
-    inlines = [PracticaInline]
+    readonly_fields = ('ver_practicas',)
+
+    @admin.display(description='Prácticas')
+    def ver_practicas(self, obj):
+        if not obj.pk:
+            return '-'
+        url = reverse('admin:precios_practicanbu_changelist') + f'?version__id__exact={obj.pk}'
+        return format_html('<a href="{}">Ver prácticas ({})</a>', url, obj.practicas.count())
 
 
 @admin.register(PracticaNBU)

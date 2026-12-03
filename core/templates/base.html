@@ -23,7 +23,7 @@
     <a href="{% url 'inicio' %}"{% if actual == 'inicio' %} class="on" aria-current="page"{% endif %}>Inicio</a>
     <a href="{% url 'cobranza:facturas' %}"{% if request.resolver_match.app_name == 'cobranza' and 'recibo' not in actual %} class="on" aria-current="page"{% endif %}>Facturas</a>
     <a href="{% url 'cobranza:subir_recibo' %}"{% if 'recibo' in actual %} class="on" aria-current="page"{% endif %}>Recibos</a>
-    <a href="#">Diferencias</a>
+    <a href="{% url 'control:diferencias' %}"{% if request.resolver_match.app_name == 'control' %} class="on" aria-current="page"{% endif %}>Diferencias{% if pendientes %} <span class="cuenta">{{ pendientes }}</span>{% endif %}</a>
     <a href="#">Pacientes</a>
     <a href="#">Derivaciones</a>
     <a href="#">Métricas</a>

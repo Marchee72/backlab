@@ -22,3 +22,15 @@ def cerrar_obsoletas(prefijo, vigentes) -> int:
     obsoletas = Diferencia.objects.filter(
         clave__startswith=prefijo, estado__in=["PENDIENTE", "RECLAMADA"]).exclude(clave__in=vigentes)
     return obsoletas.update(estado="RESUELTA", nota=NOTA_AUTO)
+
+
+def cambiar_estado(d, estado, nota) -> Diferencia:
+    """Cambio manual: fija estado y nota tal cual. DESCARTADA exige nota."""
+    if estado not in dict(Diferencia.ESTADOS):
+        raise ValueError("Estado no válido.")
+    nota = nota.strip()
+    if estado == "DESCARTADA" and not nota:
+        raise ValueError("Para descartar una diferencia escribí una nota que explique por qué.")
+    d.estado, d.nota = estado, nota
+    d.save(update_fields=["estado", "nota"])
+    return d

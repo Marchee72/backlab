@@ -107,3 +107,13 @@ tr.vieja td { background: color-mix(in srgb, var(--vencido) 8%, var(--papel)); }
 tfoot th { font-size: 13px; border-top: 2px solid var(--regla); border-bottom: 0; }
 .formulario { display: grid; gap: 6px; max-width: 420px; margin: 8px 0 24px; }
 .formulario label { font-weight: 600; margin-top: 8px; }
+
+/* bandeja de diferencias */
+.cuenta { display: inline-block; min-width: 1.6em; padding: 0 6px; border-radius: 10px; background: var(--renglon); color: var(--noche); font-size: 12px; font-weight: 700; text-align: center; }
+.plazo-urgente { color: var(--sello); font-weight: 700; }
+.plazo-vencida { color: var(--vencido); font-weight: 700; }
+tr.urgente td { background: color-mix(in srgb, var(--sello) 8%, var(--papel)); }
+tr.vencida td { background: color-mix(in srgb, var(--vencido) 8%, var(--papel)); }
+.cambio { display: grid; gap: 6px; min-width: 190px; }
+.cambio select, .cambio input { font: inherit; padding: 6px 8px; border: 1px solid var(--tinta-suave); background: #fff; color: var(--noche); max-width: 100%; }
+.cambio .boton { margin-top: 0; padding: 6px 12px; }

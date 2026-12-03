@@ -2,7 +2,7 @@
 {% load formatos %}
 {% block tabla %}
 {% if filas %}
-<p class="nota">Ganancia por análisis y obra social. Las pérdidas van en rojo y con signo −; «—» es sin costo; ≈ marca las celdas y totales con algún costo aproximado.{% if hay_sin_costo %} El total de cada fila suma solo las celdas con costo.{% endif %}</p>
+<p class="nota">Ganancia por análisis y obra social. Las pérdidas van en rojo y con «-$»; «—» es sin costo; ≈ marca las celdas y totales con algún costo aproximado.{% if hay_sin_costo %} El total de cada fila suma solo las celdas con costo.{% endif %}</p>
 <div class="tabla-scroll">
 <table>
   <thead><tr><th>Código</th><th>Descripción</th>{% for g in grupos %}<th class="derecha">{{ g }}</th>{% endfor %}<th class="derecha">Total</th></tr></thead>

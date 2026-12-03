@@ -79,7 +79,8 @@ def test_inicio_muestra_cifras_y_links(admin_client, db_octubre, django_assert_m
     assert re.search(r"\d+ para hacer hoy · reclamo hasta \d\d/\d\d", html)
     ind = indicaciones(HOY)  # más de 5: el resto se lista adentro; la bandeja cuenta los grupos de diferencias
     assert f"ver las {len(ind) - 5} restantes" in html
-    assert f'Bandeja de diferencias ({sum(i.de_diferencias for i in ind)} pendientes)' in html
+    assert f'Bandeja de diferencias ({sum(i.de_diferencias for i in ind)} grupos)' in html  # el menú cuenta renglones pendientes
+    assert '<th>Cambio</th>' in html and '<th class="derecha">Antes</th>' not in html  # antes → después en una celda
     assert "SECRETO" not in html
     # negativos con guion ASCII (se pegan en la planilla como número); las retenciones restan con el mismo filtro
     assert "-$ 227.755,31" in html and "−" not in html
@@ -151,7 +152,7 @@ def test_ver_restantes_y_bandeja(admin_client, os_prueba):
     for i in ind:  # ninguna queda sin camino: las que pasan de 5 se listan en «ver las N restantes»
         assert f'href="{i.url}"' in html, i.titulo
     assert f"ver las {len(ind) - 5} restantes" in html
-    assert f'href="{reverse("control:diferencias")}">Bandeja de diferencias (1 pendiente)' in html
+    assert f'href="{reverse("control:diferencias")}">Bandeja de diferencias (1 grupo)' in html
 
 
 @pytest.mark.lento

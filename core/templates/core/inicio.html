@@ -20,7 +20,7 @@
       </ol>
     </details>
     {% endif %}
-    {% if grupos_diferencias %}<p class="bandeja"><a href="{% url 'control:diferencias' %}">Bandeja de diferencias ({{ grupos_diferencias }} pendiente{{ grupos_diferencias|pluralize }})</a></p>{% endif %}
+    {% if grupos_diferencias %}<p class="bandeja"><a href="{% url 'control:diferencias' %}">Bandeja de diferencias ({{ grupos_diferencias }} grupo{{ grupos_diferencias|pluralize }})</a></p>{% endif %}
   </details>
   <div class="firma">
     {% if grupos_diferencias %}{% if limite %}<span class="sello">Reclamo hasta {{ limite|date:"d/m/Y" }}</span>{% endif %}
@@ -155,9 +155,9 @@
 {% if cambios %}
 <section aria-labelledby="cambios-titulo">
   <h2 class="etiqueta" id="cambios-titulo">Últimos cambios</h2>
-  <div class="tabla-scroll"><table>
-    <thead><tr><th>Quién</th><th>Cuándo</th><th>Qué</th><th class="derecha">Antes</th><th class="derecha">Después</th><th>Historial</th></tr></thead>
-    <tbody>{% for c in cambios %}<tr><td>{{ c.quien }}</td><td class="sin-corte">{{ c.cuando|date:"d/m/Y H:i" }}</td><td>{{ c.que }}</td><td class="derecha">{{ c.antes }}</td><td class="derecha">{{ c.despues }}</td><td><a href="{{ c.url_historial }}">Ver</a></td></tr>{% endfor %}</tbody>
+  <div class="tabla-scroll"><table class="tabla-cambios">
+    <thead><tr><th>Quién</th><th>Cuándo</th><th>Qué</th><th>Cambio</th><th>Historial</th></tr></thead>
+    <tbody>{% for c in cambios %}<tr><td>{{ c.quien }}</td><td class="sin-corte">{{ c.cuando|date:"d/m" }}<span class="col-sec">/{{ c.cuando|date:"Y" }}</span> {{ c.cuando|date:"H:i" }}</td><td>{{ c.que }}</td><td>{% if c.antes == "—" %}{{ c.despues }}{% else %}{{ c.antes }} → {{ c.despues }}{% endif %}</td><td><a href="{{ c.url_historial }}">Ver</a></td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
 {% endif %}

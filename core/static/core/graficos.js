@@ -118,7 +118,9 @@
       type: "bar",
       data: { labels: d.etiquetas, datasets: d.series.map(function (s) {
         return { label: s.nombre, data: s.valores, backgroundColor: token(s.color), maxBarThickness: 24,
-                 borderRadius: 0, categoryPercentage: 0.72, barPercentage: 0.88 };
+                 borderRadius: 0, barPercentage: 0.88,
+                 // con pocos meses la categoría se angosta como si hubiera 12: el par facturado/cobrado queda junto
+                 categoryPercentage: Math.min(0.72, 0.72 * d.etiquetas.length / 12) };
       }) },
       options: o,
       plugins: [{ // banda de renglón detrás del mes marcado

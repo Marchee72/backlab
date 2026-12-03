@@ -211,15 +211,9 @@ details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--acci
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px;
 }
 
-/* escritorio: el talonario termina en el pliegue con el sello al pie, y acompaña el scroll */
+/* escritorio: el talonario llega al menos al pliegue; con lista corta el sello queda al pie, con lista larga baja */
 @media (min-width: 1101px) {
-  .receta {
-    position: sticky; top: 0; align-self: start;
-    height: calc(100vh - 64px); overflow-y: auto;
-    scrollbar-width: thin; scrollbar-color: var(--regla) transparent;
-  }
-  /* si la lista no entra, scrollea adentro del talonario y el sello queda siempre al pie */
-  .firma { position: sticky; bottom: 0; background: var(--papel); padding-bottom: 20px; margin-bottom: -24px; }
+  .receta { min-height: calc(100vh - 64px); align-self: start; }
 }
 @media (max-width: 1100px) {
   .inicio { grid-template-columns: minmax(0, 1fr); }
@@ -252,7 +246,9 @@ details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--acci
   .grafico.grafico-segmentos { height: 100px; }
   .firma .nota { display: none; } /* el último cambio está abajo, en «Últimos cambios» */
   .estado-parcial { white-space: normal; }
-  .tabla-deuda th, .tabla-deuda td { padding-left: 4px; padding-right: 4px; }
+  .tabla-deuda th, .tabla-deuda td, .tabla-cambios th, .tabla-cambios td { padding-left: 4px; padding-right: 4px; }
+  .tabla-cambios td:nth-child(4) { overflow-wrap: anywhere; } /* «C,HDL,LDL,TGL» no tiene dónde cortar */
+  .tabla-cambios th { letter-spacing: 0; }
   .col-sec { display: none; } /* la deuda entra en 360 px: obra social, factura, saldo y estado */
   .elegir-mes { justify-content: flex-start; }
   .debajo { padding: 20px 16px 32px; }

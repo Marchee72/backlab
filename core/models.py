@@ -22,6 +22,16 @@ class ConfiguracionLaboratorio(models.Model):
 
     tiene_logo = False  # lo fija el context processor
 
+    @property
+    def iniciales(self) -> str:
+        """Marca sin logo: 'Laboratorio MB' -> 'MB'; 'Laboratorio de Análisis Rosario' -> 'AR'."""
+        palabras = [p for p in self.nombre.split() if p.lower() not in ("laboratorio", "de", "del")]
+        if not palabras:
+            return self.nombre[:2].upper()
+        if len(palabras) == 1:
+            return palabras[0][:2].upper()
+        return "".join(p[0] for p in palabras[:2]).upper()
+
     @classmethod
     def con_logo(cls):
         """Fila con logo cargado: misma condición para /logo y para la cabecera."""

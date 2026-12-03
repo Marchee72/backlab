@@ -5,12 +5,13 @@ from decimal import Decimal
 import pytest
 from django.db.models import Count
 from django.urls import reverse
+from django.utils import timezone
 
 from cobranza.models import Factura
 from control.models import Diferencia
-from core.inicio import cambios_recientes, indicaciones
+from core.inicio import cambios_recientes, indicaciones, meses_de_edad
 from pacientes.models import PacientePresentado, Presentacion
-from precios.models import ObraSocial, ValorUB
+from precios.models import ExcepcionUB, ObraSocial, ValorUB, VersionNBU
 from tests.test_metricas import db_octubre  # noqa: F401  (fixture: 8 facturas de octubre + recibo 30/11)
 
 HOY = date(2026, 12, 3)
@@ -22,10 +23,6 @@ def db_octubre_sin_diferencias(db_octubre):
     Diferencia.objects.update(estado="RESUELTA")
 
 
-def _es_de_diferencia(i):
-    return not i.titulo.startswith(("Seguir factura", "Subí las facturas"))
-
-
 @pytest.mark.lento
 def test_indicaciones_agrupan_por_codigo(db_octubre):
     ind = indicaciones(HOY)
@@ -33,7 +30,7 @@ def test_indicaciones_agrupan_por_codigo(db_octubre):
     assert "afiliado" in ind[0].detalle and ind[0].url == reverse("cobranza:factura", args=[Diferencia.objects.get(tipo="DUPLICADO").factura_id])
     # una indicación por grupo (tipo, factura, código): ningún par de indicaciones comparte grupo
     grupos = set(Diferencia.objects.filter(estado__in=ABIERTAS).values_list("tipo", "factura_id", "prestacion__codigo"))
-    assert sum(1 for i in ind if _es_de_diferencia(i)) == len(grupos)
+    assert sum(1 for i in ind if i.de_diferencias) == len(grupos)
     # el código PAMI PRECIO con más renglones, sacado de los datos reales
     top = (Diferencia.objects.filter(estado__in=ABIERTAS, tipo="PRECIO", factura__obra_social__grupo="PAMI")
            .values("prestacion__codigo", "prestacion__descripcion").annotate(n=Count("id")).order_by("-n").first())
@@ -67,18 +64,22 @@ def test_factura_vieja_pide_seguimiento(os_prueba):
 def test_sin_diferencias_muestra_sello_verde(admin_client, db_octubre_sin_diferencias):
     html = admin_client.get("/").content.decode()
     assert "Nada para reclamar" in html and "Reclamo hasta" not in html
+    assert "− $" not in html.split("Nada para reclamar")[0].split("Para hacer hoy")[1]  # sin montos de diferencias
 
 
 @pytest.mark.lento
 def test_inicio_muestra_cifras_y_links(admin_client, db_octubre, django_assert_max_num_queries):
     pres = Presentacion.objects.create(fecha=date(2026, 10, 20))
     PacientePresentado.objects.create(presentacion=pres, obra_social=ObraSocial.objects.get(grupo="PAMI"), nombre="SECRETO")
+    # medido: ~45 consultas con los datos de octubre (filas, evolución, pagos, recibo, historial); el tope atrapa un N+1
     with django_assert_max_num_queries(59):
         html = admin_client.get("/").content.decode()
     assert "$ 4.782.323,16" in html and "$ 3.384.833,54" in html and reverse("cobranza:facturas") in html
     assert reverse("cobranza:factura", args=[Factura.objects.get(numero="70614").pk]) in html
     assert re.search(r"\d+ para hacer hoy · reclamo hasta \d\d/\d\d", html)
-    assert f'href="{reverse("control:diferencias")}">ver las {len(indicaciones(HOY))}' in html  # más de 5
+    ind = indicaciones(HOY)  # más de 5: el resto se lista adentro; la bandeja cuenta los grupos de diferencias
+    assert f"ver las {len(ind) - 5} restantes" in html
+    assert f'Bandeja de diferencias ({sum(i.de_diferencias for i in ind)} pendientes)' in html
     assert "SECRETO" not in html
 
 
@@ -86,25 +87,69 @@ def test_sin_recibo_del_mes(admin_client, os_prueba):
     Factura.objects.create(numero="1", profesional_codigo="P", profesional_nombre="X", obra_social=os_prueba,
                            periodo=date(2026, 10, 1), total=Decimal("100"), a_cargo_afiliado=0, a_cargo_mutual=100,
                            fecha_recepcion=date(2026, 11, 5))
-    html = admin_client.get("/").content.decode()
+    r = admin_client.get("/")
+    html = r.content.decode()
     assert "Todavía no se cobró nada de este mes" in html and "$ 100,00" in html
+    # la ventana de 12 meses empieza en el primer período con facturas
+    assert [m.mes for m in r.context["meses"]] == [date(2026, 10, 1)] and "Hay datos desde 10/2026" in html
 
 
 def test_inicio_vacio(admin_client, db):
     html = admin_client.get("/").content.decode()
     assert "Subí las facturas de" in html and "<canvas" not in html
+    assert "— →" not in html  # un alta no muestra un «antes» vacío con flecha
 
 
-def test_cambio_reciente(db, admin_user):
-    os_ = ObraSocial.objects.get(grupo="PAMI")
-    v = ValorUB.objects.create(obra_social=os_, valor=Decimal("1000"), desde=date(2030, 1, 1))
-    v.valor = Decimal("1100.50")
-    v._history_user = admin_user
+def test_cambio_reciente(os_prueba, admin_user):
+    # historial propio: alta y edición de un valor U.B., después una excepción (lo más nuevo primero)
+    # fechas explícitas: tres guardados seguidos pueden compartir la marca de tiempo del reloj
+    base = timezone.now() + timedelta(days=1)
+    v = ValorUB(obra_social=os_prueba, valor=Decimal("1000"), desde=date(2030, 1, 1))
+    v._history_date = base
     v.save()
-    c = cambios_recientes()[0]
-    assert (c.antes, c.despues, c.quien) == ("$ 1.000,00", "$ 1.100,50", admin_user.get_username())
-    assert "U.B. PAMI" in c.que and c.url_historial == reverse("admin:precios_valorub_history", args=[v.pk])
-    assert len(cambios_recientes(3)) == 3
+    v.valor, v._history_user, v._history_date = Decimal("1100.50"), admin_user, base + timedelta(seconds=1)
+    v.save()
+    e = ExcepcionUB(obra_social=os_prueba, codigo_nbu="660475", ub=Decimal("5"), desde=date(2030, 1, 1))
+    e._history_date = base + timedelta(seconds=2)
+    e.save()
+    c_exc, c_edit, c_alta = cambios_recientes(3)
+    assert (c_exc.que, c_exc.antes, c_exc.despues) == ("Excepción 660475 de TEST", "—", "5")
+    assert c_exc.url_historial == reverse("admin:precios_excepcionub_history", args=[e.pk])
+    assert (c_edit.antes, c_edit.despues, c_edit.quien) == ("$ 1.000,00", "$ 1.100,50", admin_user.get_username())
+    assert "U.B. TEST" in c_edit.que and c_edit.url_historial == reverse("admin:precios_valorub_history", args=[v.pk])
+    assert (c_alta.antes, c_alta.despues, c_alta.quien) == ("—", "$ 1.000,00", "sistema")
+
+
+def test_cambios_con_obra_social_borrada(db):
+    os_ = ObraSocial.objects.create(codigo="ZZ", nombre="Borrable", grupo="ZZ", version_nbu=VersionNBU.objects.first())
+    ValorUB.objects.create(obra_social=os_, valor=Decimal("10"), desde=date(2030, 1, 1))
+    os_.delete()  # el historial de ValorUB queda apuntando a una obra social que ya no existe
+    ques = [c.que for c in cambios_recientes(4)]
+    assert any(q.startswith("U.B. obra social ") for q in ques), ques
+
+
+def test_meses_de_edad():
+    # días desde el fin del período, como estado_de; meses enteros que caen en cada tramo
+    assert meses_de_edad(HOY, 0, 30) == (date(2026, 11, 1), None)  # incluye el mes en curso
+    assert meses_de_edad(HOY, 31, 60) == (date(2026, 10, 1), date(2026, 10, 1))
+    assert meses_de_edad(HOY, 61, 120) == (date(2026, 8, 1), date(2026, 9, 1))
+    assert meses_de_edad(HOY, 121, None) == (None, date(2026, 7, 1))
+
+
+def test_ver_restantes_y_bandeja(admin_client, os_prueba):
+    for m in range(1, 7):  # seis facturas viejas sin cobrar
+        Factura.objects.create(numero=f"V{m}", profesional_codigo="P", profesional_nombre="X", obra_social=os_prueba,
+                               periodo=date(2026, m, 1), total=Decimal("100"), a_cargo_afiliado=0, a_cargo_mutual=100,
+                               fecha_recepcion=date(2026, m, 5))
+    Diferencia.objects.create(clave="T:1:", tipo="TOTAL_FACTURA", descripcion="x", monto=Decimal("3"),
+                              factura=Factura.objects.get(numero="V1"))
+    ind = indicaciones(timezone.localdate())
+    assert len(ind) > 5
+    html = admin_client.get("/").content.decode()
+    for i in ind:  # ninguna queda sin camino: las que pasan de 5 se listan en «ver las N restantes»
+        assert f'href="{i.url}"' in html, i.titulo
+    assert f"ver las {len(ind) - 5} restantes" in html
+    assert f'href="{reverse("control:diferencias")}">Bandeja de diferencias (1 pendiente)' in html
 
 
 @pytest.mark.lento

@@ -3,10 +3,9 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
-from control.models import Diferencia
-from metricas.views import _periodo
+from metricas.calculos import periodo_de
 
-from .inicio import ABIERTAS, estados_facturas, cambios_recientes, indicaciones, tablero
+from .inicio import cambios_recientes, estados_facturas, indicaciones, tablero
 from .models import ConfiguracionLaboratorio
 
 VISIBLES = 5
@@ -17,10 +16,11 @@ def inicio(request):
     estados = estados_facturas(hoy)
     ind = indicaciones(hoy, estados)
     limite = min((i.limite for i in ind if i.limite), default=None)
-    periodo = _periodo(request.GET)  # mes de la última factura cargada, o el elegido con ?mes=
+    periodo = periodo_de(request.GET)  # mes de la última factura cargada, o el elegido con ?mes=
+    grupos = sum(1 for i in ind if i.de_diferencias)
     return render(request, "core/inicio.html", {
-        "hoy": hoy, "indicaciones": ind[:VISIBLES], "total_indicaciones": len(ind), "mas": len(ind) > VISIBLES,
-        "limite": limite, "hay_diferencias": Diferencia.objects.filter(estado__in=ABIERTAS).exists(),
+        "hoy": hoy, "indicaciones": ind[:VISIBLES], "restantes": ind[VISIBLES:], "visibles": VISIBLES,
+        "total_indicaciones": len(ind), "limite": limite, "grupos_diferencias": grupos,
         "cambios": cambios_recientes(3), **(tablero(*periodo, hoy, estados) if periodo else {})})
 
 

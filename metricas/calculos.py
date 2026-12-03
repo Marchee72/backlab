@@ -4,7 +4,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, replace
 import calendar
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from django.db.models import Q
@@ -20,6 +20,29 @@ from precios.servicios import valor_ub
 from precios.turner import costos_turner
 
 CERO = Decimal(0)
+
+
+def _mes(texto):
+    try:
+        return datetime.strptime(texto, "%Y-%m").date()
+    except ValueError:
+        return None
+
+
+def periodo_de(g):
+    """(desde, hasta) de `?mes=` o `?desde=&hasta=` (meses); por defecto, el último mes con facturas no históricas. None si no hay."""
+    desde = hasta = _mes(g.get("mes", ""))
+    if desde is None:
+        desde, hasta = _mes(g.get("desde", "")), _mes(g.get("hasta", ""))
+        desde, hasta = desde or hasta, hasta or desde
+    if desde is None:
+        ultimo = Factura.objects.filter(historica=False).order_by("-periodo").values_list("periodo", flat=True).first()
+        if ultimo is None:
+            return None
+        desde = hasta = ultimo.replace(day=1)
+    if hasta < desde:
+        desde, hasta = hasta, desde
+    return desde, (hasta + timedelta(days=32)).replace(day=1) - timedelta(days=1)
 
 
 @dataclass

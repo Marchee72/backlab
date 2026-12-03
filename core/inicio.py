@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.urls import reverse
 from django.utils.dates import MONTHS, MONTHS_3
 
@@ -29,6 +30,7 @@ class Indicacion:
     accion: str
     urgente: bool
     limite: date | None = None  # fecha límite de reclamo más próxima del grupo
+    de_diferencias: bool = False  # sale de un grupo de diferencias (y no de una factura vieja o un mes sin subir)
 
 
 @dataclass
@@ -96,7 +98,7 @@ def _de_diferencias(g, hoy) -> Indicacion:
         detalle = f"Recibo del {d.recibo.fecha:%d/%m/%Y}" if d.recibo else "En la bandeja de diferencias"
         url, accion = _bandeja(tipo=tipo), "Ver diferencias"
     urgente = limite is not None and (limite - hoy).days <= settings.BACKLAB_DIAS_AVISO_RECLAMO
-    return Indicacion(titulo, detalle, monto, url, accion, urgente, limite)
+    return Indicacion(titulo, detalle, monto, url, accion, urgente, limite, de_diferencias=True)
 
 
 def estados_facturas(hoy):
@@ -147,13 +149,21 @@ def _txt(campo, v):
     return _ub(v) if isinstance(v, Decimal) else str(v)
 
 
+def _obra_social(h) -> str:
+    """El FK del historial no tiene restricción: la obra social puede haberse borrado después."""
+    try:
+        return h.obra_social.grupo or h.obra_social.nombre
+    except ObjectDoesNotExist:
+        return f"obra social {h.obra_social_id} (borrada)"
+
+
 def _que(h):
     """(qué cambió, campos que lo describen en orden de preferencia)."""
     tipo = h.instance_type
     if tipo is ValorUB:
-        return f"U.B. {h.obra_social.grupo or h.obra_social.nombre} desde {h.desde:%d/%m/%Y}", ("valor",)
+        return f"U.B. {_obra_social(h)} desde {h.desde:%d/%m/%Y}", ("valor",)
     if tipo is ExcepcionUB:
-        return f"Excepción {h.codigo_nbu} de {h.obra_social.grupo}", ("ub", "precio_fijo")
+        return f"Excepción {h.codigo_nbu} de {_obra_social(h)}", ("ub", "precio_fijo")
     if tipo is ObraSocial:
         return f"Obra social {h.nombre}", ("nombre",)
     return f"Relación Turner {h.codigo_factura}", ("codigo_turner", "costo_estimado", "componentes")
@@ -224,7 +234,8 @@ def tablero(desde: date, hasta: date, hoy: date, estados) -> dict:
     r = resumen(fs)
     del_mes = [(f, e) for f, e in estados if desde <= f.periodo <= hasta]
     hace12 = (desde - timedelta(days=334)).replace(day=1)
-    meses = evolucion_mensual(hace12, hasta)
+    primero = Factura.objects.filter(historica=False).order_by("periodo").values_list("periodo", flat=True).first()
+    meses = evolucion_mensual(min(max(hace12, primero.replace(day=1)) if primero else hace12, desde), hasta)
     previo = meses[-2] if len(meses) > 1 else None
     periodo = f"desde={desde:%Y-%m}&hasta={hasta:%Y-%m}"
 
@@ -242,20 +253,22 @@ def tablero(desde: date, hasta: date, hoy: date, estados) -> dict:
         url_recibo = _url_facturas(desde=f"{desde:%Y-%m}", hasta=f"{hasta:%Y-%m}")
         cobro = {"recibo": recibo, "movimientos": movs, "deducciones": [d for d in recibo.deducciones.all() if d.importe],
                  "grafico": {"total": _f(recibo.subtotal), "partes": [
-                     {"nombre": "Neto", "valor": _f(recibo.neto), "color": "cobrado", "url": url_recibo},
-                     {"nombre": "Retenciones", "valor": _f(recibo.total_retenciones), "color": "tinta-suave", "url": url_recibo}]}}
+                     {"nombre": "Retenciones", "valor": _f(recibo.total_retenciones), "color": "tinta-suave", "url": url_recibo},
+                     {"nombre": "Neto", "valor": _f(recibo.neto), "color": "cobrado", "url": url_recibo}]}}
 
     deuda = sorted(((f, e) for f, e in estados if e.saldo > settings.BACKLAB_TOLERANCIA), key=lambda fe: -fe[1].saldo)
     por_edad = [Decimal(0)] * len(EDADES)
-    for f, e in deuda:
-        f.edad = _edad(e.dias)
-        por_edad[f.edad] += e.saldo
+    for _, e in deuda:
+        por_edad[_edad(e.dias)] += e.saldo
     total_deuda = sum(por_edad, Decimal(0))
-    edades = [{"nombre": n, "monto": m, "parte": m / total_deuda if total_deuda else None,
-               "url": _url_facturas(**({"desde": f"{hoy - timedelta(days=b):%Y-%m}"} if b else {}),
-                                    hasta=f"{hoy - timedelta(days=a):%Y-%m}")}
-              for (n, a, b), m in zip(EDADES, por_edad)]
-    pesos_edad = (.4, .6, .8, 1)  # rampa ordinal de --noche sobre --papel (validada con dataviz --ordinal)
+    edades = []
+    for (n, a, b), m in zip(EDADES, por_edad):
+        d, h = meses_de_edad(hoy, a, b)
+        filtro = {k: f"{v:%Y-%m}" for k, v in (("desde", d), ("hasta", h)) if v}
+        edades.append({"nombre": n, "monto": m, "parte": m / total_deuda if total_deuda else None,
+                       "url": _url_facturas(**filtro)})
+    # rampa ordinal de --noche sobre --papel (dataviz --ordinal); cada paso deja su rótulo en AA con tinta o papel
+    pesos_edad = (.4, .65, .82, 1)
     grafico_deuda = {"total": _f(total_deuda), "partes": [
         {"nombre": x["nombre"], "valor": _f(x["monto"]), "color": "noche", "mezcla": w, "url": x["url"]}
         for x, w in zip(edades, pesos_edad)]}
@@ -270,6 +283,22 @@ def tablero(desde: date, hasta: date, hoy: date, estados) -> dict:
         "mes": desde, "r": r, "facturas_mes": len(del_mes), "prestaciones_mes": len(fs),
         "sin_pago_mes": sum(1 for _, e in del_mes if e.estado == "NO_COBRADA"), "previo": previo,
         "qs_periodo": periodo, "meses": meses, "evolucion": evolucion, "cobro": cobro,
+        "datos_desde": meses[0].mes if sum(1 for m in meses if m.facturado) < 3 else None,
         "pagos": [(p.grupo, _como_paga(p)) for p in comportamiento_pago(hace12, hasta)],
         "deuda": deuda, "edades": edades, "total_deuda": total_deuda, "grafico_deuda": grafico_deuda if deuda else None,
         "oss": oss, "grafico_os": grafico_os if oss else None}
+
+
+def _fin_de_mes(d: date) -> date:
+    return (d.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+
+
+def meses_de_edad(hoy: date, a: int, b: int | None) -> tuple[date | None, date | None]:
+    """(desde, hasta) en meses de período cuyas facturas tienen entre a y b días desde el fin del período (como
+    `estado_de`). None = sin límite: el tramo desde 0 incluye el mes en curso; el último tramo no tiene piso."""
+    desde = (hoy - timedelta(days=b)).replace(day=1) if b is not None else None
+    hasta = None
+    if a:
+        tope = hoy - timedelta(days=a)  # el fin del período tiene que ser <= tope
+        hasta = tope.replace(day=1) if _fin_de_mes(tope) <= tope else (tope.replace(day=1) - timedelta(days=1)).replace(day=1)
+    return desde, hasta

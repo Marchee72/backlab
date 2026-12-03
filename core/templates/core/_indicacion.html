@@ -1,0 +1,10 @@
+{% load formatos %}<li>
+  <div>
+    <b>{{ i.titulo }}</b>
+    <span class="nota">{{ i.detalle }}{% if i.urgente %} · <span class="plazo-urgente">reclamar antes del {{ i.limite|date:"d/m" }}</span>{% endif %}</span>
+  </div>
+  <div class="cierre">
+    <span class="monto{% if i.monto < 0 %} vencido{% endif %}">{% if i.monto is not None %}{{ i.monto|pesos }}{% endif %}</span>
+    <a class="accion" href="{{ i.url }}">{{ i.accion }} <span aria-hidden="true">→</span></a>
+  </div>
+</li>

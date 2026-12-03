@@ -12,7 +12,7 @@
 <body>
 <header class="membrete">
   <div class="marca">
-    {% if laboratorio.tiene_logo %}<img class="logo" src="{% url 'core:logo' %}" alt="">{% else %}<span class="logo logo-iniciales" aria-hidden="true">{{ laboratorio.nombre|slice:":2"|upper }}</span>{% endif %}
+    {% if laboratorio.tiene_logo %}<img class="logo" src="{% url 'core:logo' %}" alt="">{% else %}<span class="logo logo-iniciales" aria-hidden="true">{{ laboratorio.iniciales }}</span>{% endif %}
     <div class="nombre"><b>{{ laboratorio.nombre }}</b><span>backlab</span></div>
   </div>
   {% if user.is_authenticated %}
@@ -23,7 +23,7 @@
     <a href="{% url 'inicio' %}"{% if actual == 'inicio' %} class="on" aria-current="page"{% endif %}>Inicio</a>
     <a href="{% url 'cobranza:facturas' %}"{% if request.resolver_match.app_name == 'cobranza' and 'recibo' not in actual %} class="on" aria-current="page"{% endif %}>Facturas</a>
     <a href="{% url 'cobranza:subir_recibo' %}"{% if 'recibo' in actual %} class="on" aria-current="page"{% endif %}>Recibos</a>
-    <a href="{% url 'control:diferencias' %}"{% if request.resolver_match.app_name == 'control' %} class="on" aria-current="page"{% endif %}>Diferencias{% if pendientes %} <span class="cuenta">{{ pendientes }}</span>{% endif %}</a>
+    <a href="{% url 'control:diferencias' %}"{% if request.resolver_match.app_name == 'control' %} class="on" aria-current="page"{% endif %}>Diferencias{% if pendientes %} <small class="cuenta" title="{{ pendientes }} diferencias pendientes">{{ pendientes }}<span class="oculto"> diferencias pendientes</span></small>{% endif %}</a>
     <a href="{% url 'pacientes:lista' %}"{% if request.resolver_match.app_name == 'pacientes' and 'deriv' not in actual %} class="on" aria-current="page"{% endif %}>Pacientes</a>
     <a href="{% url 'pacientes:derivaciones' %}"{% if 'deriv' in actual %} class="on" aria-current="page"{% endif %}>Derivaciones</a>
     <a href="{% url 'metricas:resumen' %}"{% if request.resolver_match.app_name == 'metricas' %} class="on" aria-current="page"{% endif %}>Métricas</a>

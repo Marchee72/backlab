@@ -25,18 +25,18 @@ input, select, textarea { accent-color: var(--accion); }
 /* membrete */
 .membrete {
   background: var(--noche); color: #fff; min-height: 64px;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 8px 32px; position: relative;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 32px; position: relative;
 }
 .marca { display: flex; align-items: center; gap: 14px; }
 .logo { width: 40px; height: 40px; object-fit: contain; background: var(--papel); padding: 4px; }
 .logo-iniciales { display: grid; place-items: center; font-weight: 800; font-size: 17px; color: var(--noche); }
 .nombre b { display: block; font-size: 16px; line-height: 1.2; }
 .nombre span { font-size: 12px; color: #C9D6E3; }
-.menu { display: flex; flex-wrap: wrap; gap: 4px 2px; margin-left: 24px; }
-.menu a { color: #fff; padding: 8px 12px; font-weight: 500; text-decoration: none; border-bottom: 2px solid transparent; }
+.menu { display: flex; flex-wrap: wrap; gap: 4px 0; margin-left: 8px; }
+.menu a { color: #fff; padding: 8px; font-weight: 500; text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
 .menu a:hover { border-bottom-color: #C9D6E3; }
 .menu a.on { font-weight: 700; border-bottom-color: #fff; }
-.menu small { font-size: 11px; margin-left: 4px; }
+.menu .cuenta { font-size: 11px; font-weight: 600; margin-left: 3px; color: var(--regla); }
 .menu-toggle { position: absolute; opacity: 0; pointer-events: none; }
 .menu-boton { display: none; }
 .usuario { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; }
@@ -53,6 +53,8 @@ input, select, textarea { accent-color: var(--accion); }
 .cobrado { color: var(--cobrado); }
 .vencido { color: var(--vencido); }
 .derecha { text-align: right; }
+.sin-corte { white-space: nowrap; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* tablas */
 .tabla-scroll { overflow-x: auto; max-width: 100%; }
@@ -74,16 +76,27 @@ td { padding: 8px; border-bottom: 1px solid var(--renglon); }
 }
 .boton { margin-top: 16px; font: inherit; font-weight: 700; padding: 10px 16px; background: var(--accion); color: #fff; border: 0; cursor: pointer; }
 
-/* celular: el menú se pliega, sin scroll horizontal de página */
-@media (max-width: 600px) {
-  .membrete { flex-wrap: wrap; padding: 10px 16px; gap: 10px; }
+/* escritorio angosto: el membrete sigue en una fila de 64 px */
+@media (max-width: 1365px) {
+  .membrete { padding: 8px 20px; gap: 4px 12px; }
+  .menu a { padding: 8px 6px; font-size: 13px; }
+}
+/* hasta 1100 px el menú se pliega detrás de «Menú»: el membrete queda en una fila */
+@media (max-width: 1100px) {
+  .membrete { padding: 8px 24px; gap: 10px 16px; }
   .menu-boton {
-    display: block; margin-left: auto; padding: 6px 12px; border: 1px solid #C9D6E3; cursor: pointer; font-weight: 600;
+    display: block; order: 2; padding: 6px 12px; border: 1px solid #C9D6E3; cursor: pointer; font-weight: 600;
   }
   .menu-toggle:focus-visible + .menu-boton { outline: 3px solid #fff; outline-offset: 2px; }
-  .menu { display: none; flex-direction: column; width: 100%; margin: 0; }
+  .usuario { order: 1; }
+  .menu { display: none; order: 3; flex-direction: column; width: 100%; margin: 0 0 8px; }
   .menu-toggle:checked ~ .menu { display: flex; }
-  .usuario { margin-left: 0; width: 100%; }
+}
+/* celular: sin scroll horizontal de página */
+@media (max-width: 600px) {
+  .membrete { padding: 10px 16px; }
+  .menu-boton { margin-left: auto; }
+  .usuario { order: 4; margin-left: 0; width: 100%; }
   .pagina { padding: 20px 16px; }
   .titulo-grande { font-size: 34px; }
   .cifra-grande { font-size: 32px; }
@@ -116,7 +129,6 @@ tfoot th { font-size: 13px; border-top: 2px solid var(--regla); border-bottom: 0
 .formulario.ancho { max-width: none; }
 
 /* bandeja de diferencias */
-.cuenta { display: inline-block; min-width: 1.6em; padding: 0 6px; border-radius: 10px; background: var(--renglon); color: var(--noche); font-size: 12px; font-weight: 700; text-align: center; }
 .plazo-urgente { color: var(--sello); font-weight: 700; }
 .plazo-vencida { color: var(--vencido); font-weight: 700; }
 tr.urgente td { background: color-mix(in srgb, var(--sello) 8%, var(--papel)); }
@@ -135,35 +147,39 @@ details.ver-datos { margin: 0 0 24px; }
 details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--accion); padding: 6px 0; }
 @media (max-width: 600px) { .grafico { height: 260px; } }
 
-/* inicio: receta a la izquierda, signos vitales del mes a la derecha */
+/* inicio: el talonario a la izquierda, signos vitales del mes a la derecha */
 .pagina-inicio { padding: 0; }
 .pagina-inicio > .mensaje { margin: 16px 32px 0; }
-.inicio { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
+.inicio { display: grid; grid-template-columns: clamp(440px, 39vw, 560px) minmax(0, 1fr); }
+/* talonario: todo va en el ritmo de 34 px de los renglones, el texto apoya sobre la línea */
 .receta {
-  border-right: 1px solid var(--regla); padding: 26px 34px 32px;
-  background: repeating-linear-gradient(var(--papel) 0 33px, var(--renglon) 33px 34px);
+  padding: 34px 34px 24px; display: flex; flex-direction: column;
+  background: repeating-linear-gradient(var(--papel) 0 33px, var(--renglon) 33px 34px) local;
 }
-.receta .fecha { margin: 4px 0 18px; }
+.receta h1 { line-height: 68px; margin: 0; }
+.receta .fecha { line-height: 34px; }
 .hoy > summary { display: none; }
+@media (min-width: 601px) { details.hoy::details-content { content-visibility: visible; } } /* fuera del celular la lista nunca se pliega */
 .indicaciones { list-style: none; counter-reset: i; margin: 0; padding: 0; }
-.indicaciones li {
-  counter-increment: i; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px;
-  min-height: 68px; align-items: start; padding: 8px 0 10px;
-}
+.indicaciones li { counter-increment: i; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 0 10px; line-height: 34px; }
 .indicaciones li::before { content: counter(i) ")"; font-weight: 700; color: var(--tinta-suave); }
-.indicaciones b { display: block; font-size: 15px; line-height: 1.35; text-wrap: balance; }
-.indicaciones .nota { display: block; }
-.indicaciones .monto { font-weight: 700; text-align: right; white-space: nowrap; }
-.accion { display: inline-block; margin-top: 4px; font-weight: 600; font-size: 13px; text-decoration: none; }
-.accion:hover, .ver-todas a:hover { text-decoration: underline; }
-.ver-todas { margin: 4px 0 0 38px; font-weight: 600; }
-.ver-todas a { text-decoration: none; }
-.firma { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-top: 28px; font-size: 12.5px; }
+.indicaciones li::before, .indicaciones li > * { position: relative; top: 7px; }
+.indicaciones b { display: block; font-size: 15px; }
+.indicaciones .nota { display: block; line-height: 34px; }
+.indicaciones .cierre { display: flex; flex-direction: column; align-items: flex-end; }
+.indicaciones .monto { font-weight: 700; white-space: nowrap; }
+.accion { font-weight: 600; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.accion:hover, .bandeja a:hover { text-decoration: underline; }
+.restantes > summary, .bandeja { line-height: 34px; margin: 0 0 0 38px; font-weight: 600; }
+.restantes > summary { cursor: pointer; color: var(--accion); }
+.bandeja a { text-decoration: none; }
+.firma { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-top: auto; padding-top: 28px; font-size: 12.5px; }
 .firma .sello { text-transform: uppercase; }
 .firma .nota { font-size: 12.5px; }
 .sello-verde { border-color: var(--cobrado); color: var(--cobrado); }
 
 .lado {
+  border-left: 1px solid var(--regla);
   padding: 26px 34px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px 28px;
   grid-template-areas: "mes mes" "cobro pago" "deuda deuda"; align-content: start;
 }
@@ -171,11 +187,13 @@ details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--acci
 .lado h2.etiqueta, .debajo h2.etiqueta { margin: 0 0 6px; }
 .lado p, .debajo p { margin: 0; }
 .cifras-mes {
-  display: grid; grid-template-columns: minmax(max-content, 1.3fr) 1fr 1fr; gap: 28px;
+  display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 16px 20px;
   border-bottom: 1px solid var(--regla); padding-bottom: 18px;
 }
 .cifras-mes .nota { margin-top: 2px; }
 .cifras-mes .cifra-grande, .cifras-mes .cifra-media { white-space: nowrap; }
+.cifras-mes .cifra-grande { font-size: clamp(32px, 2.8vw, 40px); }
+.cifras-mes .cifra-media { font-size: clamp(18px, 1.7vw, 24px); }
 .elegir-mes { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin: 10px 0 0; font-size: 13px; color: var(--tinta-suave); }
 .elegir-mes input { font: inherit; padding: 4px 8px; border: 1px solid var(--regla); background: #fff; color: var(--noche); }
 .grafico.grafico-meses { height: 220px; margin-bottom: 4px; }
@@ -193,12 +211,23 @@ details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--acci
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px;
 }
 
-/* inicio en el celular: (1) la línea de hoy, (2) el mes, (3) el recibo, (4) la deuda */
+/* escritorio: el talonario termina en el pliegue con el sello al pie, y acompaña el scroll */
+@media (min-width: 1101px) {
+  .receta {
+    position: sticky; top: 0; align-self: start;
+    height: calc(100vh - 64px); overflow-y: auto;
+    scrollbar-width: thin; scrollbar-color: var(--regla) transparent;
+  }
+  /* si la lista no entra, scrollea adentro del talonario y el sello queda siempre al pie */
+  .firma { position: sticky; bottom: 0; background: var(--papel); padding-bottom: 20px; margin-bottom: -24px; }
+}
 @media (max-width: 1100px) {
   .inicio { grid-template-columns: minmax(0, 1fr); }
-  .receta { border-right: 0; border-bottom: 1px solid var(--regla); }
+  .receta { border-bottom: 1px solid var(--regla); }
+  .lado { border-left: 0; }
   .debajo { grid-template-columns: minmax(0, 1fr); }
 }
+/* celular: (1) la línea de hoy, (2) el mes, (3) el recibo, (4) la deuda */
 @media (max-width: 600px) {
   .receta { padding: 16px; background: var(--papel); }
   .receta h1, .receta .fecha {
@@ -208,18 +237,23 @@ details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--acci
     display: list-item; cursor: pointer; font-weight: 700; font-size: 16px; color: var(--accion); padding: 8px 0;
   }
   .hoy[open] > summary { margin-bottom: 8px; }
-  .indicaciones li { grid-template-columns: 22px minmax(0, 1fr); border-bottom: 1px solid var(--renglon); }
-  .indicaciones .monto { grid-column: 2; text-align: left; }
+  .indicaciones li { grid-template-columns: 22px minmax(0, 1fr); line-height: 1.45; padding: 10px 0; border-bottom: 1px solid var(--renglon); }
+  .indicaciones li::before, .indicaciones li > * { top: 0; }
+  .indicaciones .nota { line-height: 1.45; }
+  .indicaciones .cierre { grid-column: 2; flex-direction: row; align-items: baseline; gap: 16px; margin-top: 4px; }
   .accion { padding: 6px 0; }
-  .ver-todas { margin-left: 32px; }
-  .firma { margin-top: 12px; }
+  .restantes > summary, .bandeja { margin-left: 32px; }
+  .firma { padding-top: 12px; }
   .lado { padding: 20px 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "mes" "cobro" "deuda" "pago"; }
-  .cifras-mes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 12px; }
+  .cifras-mes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); justify-content: stretch; gap: 16px 12px; }
   .cifras-mes > :first-child { grid-column: 1 / -1; }
   .cifras-mes .cifra-media { font-size: clamp(15px, 4.5vw, 20px); }
   .grafico.grafico-meses { height: 200px; }
   .grafico.grafico-segmentos { height: 100px; }
   .firma .nota { display: none; } /* el último cambio está abajo, en «Últimos cambios» */
+  .estado-parcial { white-space: normal; }
+  .tabla-deuda th, .tabla-deuda td { padding-left: 4px; padding-right: 4px; }
+  .col-sec { display: none; } /* la deuda entra en 360 px: obra social, factura, saldo y estado */
   .elegir-mes { justify-content: flex-start; }
   .debajo { padding: 20px 16px 32px; }
 }

@@ -89,7 +89,8 @@ def test_resuelta_a_mano_no_se_reabre(admin_client):
 def test_contador_en_menu(admin_client, client, django_assert_num_queries):
     _d("A:"); _d("B:"); _d("C:", estado="RECLAMADA")
     assert admin_client.get(reverse("inicio")).context["pendientes"] == 2
-    assert 'Diferencias <span class="cuenta">2</span>' in admin_client.get(reverse("inicio")).content.decode()
+    html = admin_client.get(reverse("inicio")).content.decode()
+    assert 'Diferencias <small class="cuenta" title="2 diferencias pendientes">2<span class="oculto"> diferencias pendientes</span></small>' in html
     assert "pendientes" not in client.get(reverse("login")).context  # anónimo: sin consulta
 
 

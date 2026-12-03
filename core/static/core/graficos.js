@@ -14,7 +14,9 @@
  */
 (function () {
   "use strict";
-  var pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 });
+  var moneda = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 });
+  // como el filtro `pesos` de las plantillas: negativos con el signo menos U+2212
+  var pesos = { format: function (v) { var t = moneda.format(v); return t.charAt(0) === "-" ? "− " + t.slice(1) : t; } };
   var compacto = new Intl.NumberFormat("es-AR", { notation: "compact", maximumFractionDigits: 1 });
   var marcas = ["circle", "rectRot", "triangle"]; // la identidad no depende solo del color
 
@@ -118,13 +120,13 @@
       type: "bar",
       data: { labels: d.etiquetas, datasets: d.series.map(function (s) {
         return { label: s.nombre, data: s.valores, backgroundColor: token(s.color), maxBarThickness: 24,
-                 borderRadius: 4, borderSkipped: "start", categoryPercentage: 0.72, barPercentage: 0.88 };
+                 borderRadius: 0, categoryPercentage: 0.72, barPercentage: 0.88 };
       }) },
       options: o,
       plugins: [{ // banda de renglón detrás del mes marcado
         id: "marcaMes",
         beforeDatasetsDraw: function (ch) {
-          if (d.marcar === undefined || d.marcar === null) { return; }
+          if (d.marcar === undefined || d.marcar === null || d.etiquetas.length < 2) { return; } // un solo mes: nada que distinguir
           var x = ch.scales.x, a = ch.chartArea, paso = x.width / d.etiquetas.length, cx = x.getPixelForValue(d.marcar);
           ch.ctx.save(); ch.ctx.fillStyle = renglon;
           ch.ctx.fillRect(cx - paso / 2, a.top, paso, a.bottom - a.top); ch.ctx.restore();
@@ -151,7 +153,7 @@
     new Chart(canvas, {
       type: "bar",
       data: { labels: d.etiquetas, datasets: [{ label: "Facturado", data: d.valores, backgroundColor: token(d.color),
-        maxBarThickness: 18, borderRadius: 4, borderSkipped: "start" }] },
+        maxBarThickness: 18, borderRadius: 0 }] },
       options: o,
       plugins: [{ // margen al final de cada barra, en tinta (nunca del color de la serie)
         id: "rotulos",
@@ -183,7 +185,7 @@
     new Chart(canvas, {
       type: "bar",
       data: { labels: [""], datasets: d.partes.map(function (p, i) {
-        return { label: p.nombre, data: [p.valor], backgroundColor: colores[i], barThickness: 28, borderRadius: 4,
+        return { label: p.nombre, data: [p.valor], backgroundColor: colores[i], barThickness: 28, borderRadius: 0,
                  borderSkipped: false, borderColor: papel, borderWidth: { right: 2 } };
       }) },
       options: o,

@@ -1,37 +1,12 @@
-from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.shortcuts import render
 from django.urls import reverse
 
-from cobranza.models import Factura
 from core.exportar import respuesta_xlsx
 from precios.models import ObraSocial
 
 from . import calculos as c
-
-
-def _mes(texto):
-    try:
-        return datetime.strptime(texto, "%Y-%m").date()
-    except ValueError:
-        return None
-
-
-def _periodo(g):
-    """(desde, hasta) de `?mes=` o `?desde=&hasta=` (meses); por defecto, el último mes con facturas no históricas. None si no hay."""
-    desde = hasta = _mes(g.get("mes", ""))
-    if desde is None:
-        desde, hasta = _mes(g.get("desde", "")), _mes(g.get("hasta", ""))
-        desde, hasta = desde or hasta, hasta or desde
-    if desde is None:
-        ultimo = Factura.objects.filter(historica=False).order_by("-periodo").values_list("periodo", flat=True).first()
-        if ultimo is None:
-            return None
-        desde = hasta = ultimo.replace(day=1)
-    if hasta < desde:
-        desde, hasta = hasta, desde
-    return desde, (hasta + timedelta(days=32)).replace(day=1) - timedelta(days=1)
 
 
 def _pct(m):
@@ -41,7 +16,7 @@ def _pct(m):
 def _pantalla(request, nombre, titulo, plantilla, ctx_fn, tabla_fn, filtros=()):
     """ctx_fn(desde, hasta) -> contexto; tabla_fn(ctx) -> (encabezados, filas) para `?formato=xlsx`."""
     g = request.GET
-    periodo = _periodo(g)
+    periodo = c.periodo_de(g)
     if periodo is None:
         return render(request, "metricas/vacio.html", {"titulo": titulo})
     desde, hasta = periodo

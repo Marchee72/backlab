@@ -6,13 +6,15 @@ register = template.Library()
 
 
 @register.filter
-def pesos(valor):
-    """Decimal -> '$ 1.234,56' (negativos '-$ 1.234,56'); None -> '—'. No usa el locale."""
+def pesos(valor, decimales=2):
+    """Decimal -> '$ 1.234,56' (negativos '− $ 1.234,56', con el signo menos U+2212); None -> '—'.
+    `pesos:0` redondea a pesos enteros (cifras aproximadas). No usa el locale."""
     if valor is None:
         return "—"
-    v = Decimal(valor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    texto = f"{abs(v):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"{'-' if v < 0 else ''}$ {texto}"
+    d = int(decimales)
+    v = Decimal(valor).quantize(Decimal(1).scaleb(-d), rounding=ROUND_HALF_UP)
+    texto = f"{abs(v):,.{d}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{'− ' if v < 0 else ''}$ {texto}"
 
 
 @register.filter

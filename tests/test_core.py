@@ -32,6 +32,7 @@ def test_logo_configurable(admin_client, db):
 
 def test_logo_publico_para_el_login(client, db):
     assert client.get("/logo").status_code == 404
+    assert ConfiguracionLaboratorio.objects.count() == 0
     c = ConfiguracionLaboratorio.actual()
     c.logo, c.logo_tipo = b"<svg xmlns='http://www.w3.org/2000/svg'/>", "image/svg+xml"
     c.save()

@@ -30,7 +30,7 @@ a { color: var(--accion); }
 .logo-iniciales { display: grid; place-items: center; font-weight: 800; font-size: 17px; color: var(--noche); }
 .nombre b { display: block; font-size: 16px; line-height: 1.2; }
 .nombre span { font-size: 12px; color: #C9D6E3; }
-.menu { display: flex; gap: 2px; margin-left: 24px; }
+.menu { display: flex; flex-wrap: wrap; gap: 0 2px; margin-left: 24px; }
 .menu a { color: #fff; padding: 8px 12px; font-weight: 500; text-decoration: none; border-bottom: 2px solid transparent; }
 .menu a:hover { border-bottom-color: #C9D6E3; }
 .menu a.on { font-weight: 700; border-bottom-color: #fff; }

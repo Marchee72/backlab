@@ -15,6 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -23,13 +24,43 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get("SECRET_KEY", "dev-insegura-cambiar-en-produccion")
+CLAVE_DE_DESARROLLO = "dev-insegura-cambiar-en-produccion"
+SECRET_KEY = os.environ.get("SECRET_KEY") or CLAVE_DE_DESARROLLO
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "1") == "1"
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
+
+
+def _lista(nombre):
+    return [x.strip() for x in os.environ.get(nombre, "").split(",") if x.strip()]
+
+
+if not DEBUG:
+    if SECRET_KEY == CLAVE_DE_DESARROLLO:
+        raise ImproperlyConfigured(
+            "Falta SECRET_KEY: con DEBUG=0 hay que definir una clave secreta propia "
+            "(ver README, 'Variables de entorno')."
+        )
+    if not os.environ.get("DATABASE_URL"):
+        raise ImproperlyConfigured(
+            "Falta DATABASE_URL: con DEBUG=0 la base de datos tiene que ser explícita "
+            "(ej. postgres://usuario:clave@localhost:5432/backlab)."
+        )
+    # Seguridad HTTPS (solo producción; en desarrollo se sirve por http).
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    # Detrás de un proxy inverso que termina HTTPS: SECURE_PROXY_SSL_HEADER=1 (el proxy
+    # debe pisar X-Forwarded-Proto; si no, un cliente podría falsearlo).
+    if os.environ.get("SECURE_PROXY_SSL_HEADER") == "1":
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+CSRF_TRUSTED_ORIGINS = _lista("CSRF_TRUSTED_ORIGINS")
 
 
 # Application definition
@@ -142,3 +173,16 @@ BACKLAB_DIAS_RECLAMO = 60
 BACKLAB_DIAS_AVISO_RECLAMO = 15
 BACKLAB_DIAS_FACTURA_VIEJA = 120
 BACKLAB_IVA = Decimal("0.21")
+
+
+# Logging: SOLO ids, nunca nombres, DNI ni afiliados de pacientes (datos sensibles, Ley 25.326).
+# No se loguean cuerpos de requests ni POST, y no se usa AdminEmailHandler (el mail
+# llevaría los locals del traceback con datos de pacientes).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"simple": {"format": "{asctime} {levelname} {name} {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "simple"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
+}

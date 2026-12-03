@@ -30,11 +30,11 @@ SECRET_KEY = os.environ.get("SECRET_KEY") or CLAVE_DE_DESARROLLO
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "1") == "1"
 
-ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
+def _lista(nombre, por_defecto=""):
+    return [x.strip() for x in os.environ.get(nombre, por_defecto).split(",") if x.strip()]
 
 
-def _lista(nombre):
-    return [x.strip() for x in os.environ.get(nombre, "").split(",") if x.strip()]
+ALLOWED_HOSTS = _lista("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
 
 
 if not DEBUG:

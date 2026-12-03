@@ -30,7 +30,7 @@ python manage.py cargar_datos_iniciales
 
 | Variable | Qué hace | Ejemplo |
 |---|---|---|
-| `DEBUG` | `1` (por defecto) es desarrollo. En producción poné `0`. | `0` |
+| `DEBUG` | `1` es desarrollo (por defecto con `manage.py`). Bajo gunicorn/WSGI el valor por defecto es `0`. En producción poné `0`. | `0` |
 | `SECRET_KEY` | Clave secreta de Django. Obligatoria con `DEBUG=0`. | ver abajo |
 | `DATABASE_URL` | Base de datos. Obligatoria con `DEBUG=0`. Sin definir (en desarrollo) usa `db.sqlite3`. | `postgres://backlab:CLAVE@localhost:5432/backlab` |
 | `ALLOWED_HOSTS` | Hosts permitidos, separados por coma. | `lab.midominio.com` |
@@ -74,6 +74,8 @@ python manage.py importar_excel_historico --facturas PLANILLA.xlsx --profesional
 Es una importación única: no la repitas sobre la misma base.
 
 ## Ejecución en producción
+
+**Nunca uses `DEBUG=1` en producción: las páginas de error muestran datos de pacientes.**
 
 ```bash
 gunicorn backlab.wsgi --bind 127.0.0.1:8000 --workers 3

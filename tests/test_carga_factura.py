@@ -154,3 +154,21 @@ def test_recalcular_no_cierra_totales_de_otra_factura(db):
     recalcular_factura(f)
     otra.refresh_from_db()
     assert otra.estado == "PENDIENTE"
+
+
+def test_confirmar_factura_dos_veces_es_idempotente(admin_client, subir):
+    a = subir(IAPOS)
+    admin_client.post("/facturas/confirmar/", {"archivo": [a.id]})
+    r = admin_client.post("/facturas/confirmar/", {"archivo": [a.id]}, follow=True)
+    assert r.status_code == 200 and "Ya estaba cargado" in r.content.decode()
+    assert Factura.objects.count() == 1
+
+
+def test_confirmar_factura_valueerror_real_no_se_traga(admin_client, subir, monkeypatch):
+    a = subir(IAPOS)
+
+    def falla(*_a, **_k):
+        raise ValueError("bug")
+    monkeypatch.setattr("cobranza.views.cargar_factura", falla)
+    with pytest.raises(ValueError, match="bug"):
+        admin_client.post("/facturas/confirmar/", {"archivo": [a.id]})

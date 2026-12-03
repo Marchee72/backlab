@@ -103,3 +103,79 @@ def test_confirmar_recibo_existente_exige_reemplazar(admin_client, subir):
     assert r.status_code == 200 and "ya existe" in r.content.decode().lower()
     r = admin_client.post("/facturas/recibos/confirmar/", {"archivo": [a.id], f"reemplazar_{a.id}": "1"})
     assert r.status_code == 302
+
+
+def _con_lectura(monkeypatch, **cambios):
+    """Hace que cargar_recibos lea el recibo real con campos alterados (no hay muestras de reajuste)."""
+    [real] = leer_recibos_pdf(leer_asset(RECIBO))
+    monkeypatch.setattr("cobranza.cargas.leer_recibos_pdf", lambda _b: [cambios_fn(real, cambios)])
+
+
+def cambios_fn(real, cambios):
+    reng = cambios.pop("renglon0", None)
+    if reng:
+        cambios["renglones"] = [replace(real.renglones[0], **reng), *real.renglones[1:]]
+    return replace(real, **cambios)
+
+
+def test_reajuste_no_controla_porcentaje(subir, monkeypatch):
+    cargar_factura(subir(IAPOS))
+    _con_lectura(monkeypatch, renglon0={"concepto": "REAJ 95%", "liquidado": Decimal("1000.00")})
+    cargar_recibos(subir(RECIBO))
+    assert Movimiento.objects.get(remito="70615").tipo == "REAJUSTE"
+    assert Movimiento.objects.get(remito="70615").porcentaje == Decimal("95")
+    assert not Diferencia.objects.filter(tipo="PORCENTAJE_RECIBO").exists()
+
+
+def test_reemplazar_conserva_estado_de_pct(subir):
+    cargar_factura(subir(IAPOS))
+    Factura.objects.filter(numero="70615").update(total=Decimal("180000.00"))
+    cargar_recibos(subir(RECIBO))
+    Diferencia.objects.filter(tipo="PORCENTAJE_RECIBO").update(estado="RECLAMADA", nota="n")
+    cargar_recibos(subir(RECIBO), reemplazar=True)
+    d = Diferencia.objects.get(tipo="PORCENTAJE_RECIBO")
+    assert (d.estado, d.nota) == ("RECLAMADA", "n")
+
+
+def test_reemplazar_conserva_estado_de_neto(subir, monkeypatch):
+    [real] = leer_recibos_pdf(leer_asset(RECIBO))
+    _con_lectura(monkeypatch, neto=real.neto + 5)
+    cargar_recibos(subir(RECIBO))
+    Diferencia.objects.filter(clave__startswith="NETO:").update(estado="RECLAMADA", nota="n")
+    _con_lectura(monkeypatch, neto=real.neto + 5)
+    cargar_recibos(subir(RECIBO), reemplazar=True)
+    d = Diferencia.objects.get(clave__startswith="NETO:")
+    assert (d.estado, d.nota) == ("RECLAMADA", "n")
+
+
+def test_confirmar_dos_veces_es_idempotente(admin_client, subir):
+    a = subir(RECIBO)
+    ArchivoSubido.objects.filter(pk=a.pk).update(tipo="RECIBO")
+    admin_client.post("/facturas/recibos/confirmar/", {"archivo": [a.id]})
+    r = admin_client.post("/facturas/recibos/confirmar/", {"archivo": [a.id]}, follow=True)
+    assert r.redirect_chain[-1][0] == "/" and "Ya estaba cargado" in r.content.decode()
+    assert Recibo.objects.count() == 1
+
+
+def test_confirmar_recibo_carrera_de_unicidad_no_da_500(admin_client, subir, monkeypatch):
+    from django.db import IntegrityError
+    a = subir(RECIBO)
+    ArchivoSubido.objects.filter(pk=a.pk).update(tipo="RECIBO")
+    cargar_recibos(a)
+
+    def pierde_la_carrera(*_a, **_k):
+        raise IntegrityError("recibo_unico")
+    monkeypatch.setattr("cobranza.views.cargar_recibos", pierde_la_carrera)
+    r = admin_client.post("/facturas/recibos/confirmar/", {"archivo": [a.id]}, follow=True)
+    assert r.status_code == 200 and "Ya estaba cargado" in r.content.decode()
+
+
+def test_valueerror_real_no_se_traga(admin_client, subir, monkeypatch):
+    a = subir(RECIBO)
+    ArchivoSubido.objects.filter(pk=a.pk).update(tipo="RECIBO")
+
+    def falla(*_a, **_k):
+        raise ValueError("bug")
+    monkeypatch.setattr("cobranza.views.cargar_recibos", falla)
+    with pytest.raises(ValueError, match="bug"):
+        admin_client.post("/facturas/recibos/confirmar/", {"archivo": [a.id]})

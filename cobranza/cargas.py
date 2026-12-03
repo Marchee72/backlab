@@ -306,7 +306,7 @@ def controlar_recibo(recibo: Recibo) -> None:
             reg(f"REMITO:{recibo.id}:{i}:", "REMITO_SIN_FACTURA",
                 f"Recibo del {recibo.fecha:%d/%m/%Y}: se pagaron {pesos(m.importe)} del remito {m.remito} "
                 f"y no hay factura cargada con ese número", m.importe, factura=None)
-        elif m.porcentaje is not None:
+        elif m.porcentaje is not None and m.tipo == "PAGO":  # un reajuste es un monto parcial: no se controla
             esperado = (f.total * m.porcentaje / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             if abs(m.importe - esperado) > settings.BACKLAB_TOLERANCIA:
                 reg(f"PCT:{recibo.id}:{i}:", "PORCENTAJE_RECIBO",

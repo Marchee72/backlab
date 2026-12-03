@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -16,9 +16,13 @@ from precios.servicios import valor_ub
 from .cargas import (
     ExcepcionConflicto, FacturaExistente, ObraSocialDesconocida, ReciboExistente, cargar_factura, cargar_recibos, crear_excepcion_desde_diferencia, marcar_error_ctb,
     vista_previa_factura, vista_previa_recibos)
-from .models import Factura
+from .models import Factura, Recibo
 
 MAX_BYTES = 2_000_000
+
+
+class _Deshacer(Exception):
+    """Señal privada para revertir el lote entero; un ValueError real no se confunde con ella."""
 
 
 def subir(request):
@@ -82,21 +86,26 @@ def crear_obra_social(request):
 @require_POST
 def confirmar(request):
     ids = _ids(request)
-    cargadas, errores = [], []
+    cargadas, errores, ya = [], [], 0
     try:
         with transaction.atomic():  # todo el lote o nada
             for a in ArchivoSubido.objects.filter(pk__in=ids, tipo=ArchivoSubido.FACTURA).order_by("pk"):
                 reemplazar = request.POST.get(f"reemplazar_{a.pk}") == "1"
                 try:
                     cargadas.append(cargar_factura(a, reemplazar=reemplazar))
-                except FacturaExistente as e:
-                    errores.append(f"{e} Marcá «Reemplazar» para volver a cargarla.")
+                except (FacturaExistente, IntegrityError) as e:
+                    if Factura.objects.filter(archivo=a).exists():  # doble clic o confirmación repetida
+                        ya += 1
+                    else:
+                        errores.append(f"{e} Marcá «Reemplazar» para volver a cargarla.")
                 except (ObraSocialDesconocida, ArchivoInvalido) as e:
                     errores.append(str(e))
             if errores:
-                raise ValueError  # deshace las que sí se pudieron
-    except ValueError:
+                raise _Deshacer  # deshace las que sí se pudieron
+    except _Deshacer:
         return _previa(request, ids, errores)
+    if ya:
+        messages.info(request, "Ya estaba cargado.")
     for f in cargadas:
         n = f.diferencias.exclude(estado="RESUELTA").count()
         messages.success(
@@ -218,20 +227,25 @@ def _previa_recibo(request, ids, errores=()):
 @require_POST
 def confirmar_recibo(request):
     ids = _ids(request)
-    cargados, errores = [], []
+    cargados, errores, ya = [], [], 0
     try:
         with transaction.atomic():  # todo el lote o nada
             for a in ArchivoSubido.objects.filter(pk__in=ids, tipo=ArchivoSubido.RECIBO).order_by("pk"):
                 try:
                     cargados += cargar_recibos(a, reemplazar=request.POST.get(f"reemplazar_{a.pk}") == "1")
-                except ReciboExistente as e:
-                    errores.append(f"{e} Marcá «Reemplazar» para volver a cargarlo.")
+                except (ReciboExistente, IntegrityError) as e:
+                    if Recibo.objects.filter(archivo=a).exists():  # doble clic o confirmación repetida
+                        ya += 1
+                    else:
+                        errores.append(f"{e} Marcá «Reemplazar» para volver a cargarlo.")
                 except ArchivoInvalido as e:
                     errores.append(str(e))
             if errores:
-                raise ValueError  # deshace los que sí se pudieron
-    except ValueError:
+                raise _Deshacer  # deshace los que sí se pudieron
+    except _Deshacer:
         return _previa_recibo(request, ids, errores)
+    if ya:
+        messages.info(request, "Ya estaba cargado.")
     for r in cargados:
         con_factura = r.movimientos.exclude(factura=None).count()
         messages.success(

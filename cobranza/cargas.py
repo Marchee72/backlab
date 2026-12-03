@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.db import transaction
@@ -8,9 +8,10 @@ from django.utils import timezone
 
 from cobranza.lectores.factura_txt import FacturaLeida, leer_factura_txt
 from cobranza.models import Factura, Prestacion
+from control.models import Diferencia
 from control.registro import cerrar_obsoletas, registrar
 from core.templatetags.formatos import pesos
-from precios.models import ObraSocial
+from precios.models import ExcepcionUB, ObraSocial
 from precios.servicios import precio_esperado, ub_de, valor_ub
 
 
@@ -150,3 +151,35 @@ def recalcular_factura(factura: Factura) -> None:
 
     for prefijo in (f"PRECIO:{factura.id}:", f"SIN_PRECIO:{factura.id}:", f"TOTAL:{factura.id}:", f"DUP:{factura.id}:"):
         cerrar_obsoletas(prefijo, vigentes)
+
+
+@transaction.atomic
+def crear_excepcion_desde_diferencia(diferencia: Diferencia, usuario) -> ExcepcionUB:
+    """Fija la U.B. implícita (o el precio) del código de la diferencia y recalcula las facturas afectadas."""
+    p = diferencia.prestacion
+    factura = p.factura
+    os_ = factura.obra_social
+    mas_antigua = factura.prestaciones.filter(codigo=p.codigo).order_by("fecha").first()
+    desde = mas_antigua.fecha.replace(day=1)
+    valor = valor_ub(os_, p.fecha)
+    ub = (p.importe / valor).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP) if valor else None
+    # U.B. periódica (no cierra a 4 decimales): el importe facturado se fija tal cual
+    if ub is not None and (ub * valor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) == p.importe:
+        datos = {"ub": ub}
+    else:
+        datos = {"precio_fijo": p.importe}
+    exc = ExcepcionUB(obra_social=os_, codigo_nbu=p.codigo_nbu, desde=desde,
+                      nota=f"Creada desde factura {factura.numero}", **datos)
+    if usuario is not None:
+        exc._history_user = usuario
+    exc._change_reason = f"Asistente de excepciones, factura {factura.numero}"
+    exc.save()
+    for f in Factura.objects.filter(obra_social=os_, periodo__gte=desde):
+        recalcular_factura(f)
+    return exc
+
+
+def marcar_error_ctb(diferencia: Diferencia, nota: str) -> None:
+    diferencia.estado = "PENDIENTE"
+    diferencia.nota = f"Error del CTB: {nota}".strip()
+    diferencia.save(update_fields=["estado", "nota"])

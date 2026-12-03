@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.db import transaction
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
@@ -8,7 +8,13 @@ from core.errores import ArchivoInvalido
 from core.models import ArchivoSubido
 from precios.models import ObraSocial, VersionNBU
 
-from .cargas import FacturaExistente, ObraSocialDesconocida, cargar_factura, vista_previa_factura
+from control.models import Diferencia
+from precios.servicios import valor_ub
+
+from .cargas import (
+    FacturaExistente, ObraSocialDesconocida, cargar_factura, crear_excepcion_desde_diferencia, marcar_error_ctb,
+    vista_previa_factura)
+from .models import Factura
 
 MAX_BYTES = 2_000_000
 
@@ -93,4 +99,55 @@ def confirmar(request):
         n = f.diferencias.exclude(estado="RESUELTA").count()
         messages.success(
             request, f"Factura {f.numero} de {f.obra_social.nombre} cargada: {f.prestaciones.count()} prestaciones, {n} diferencias")
-    return redirect("inicio")  # Task 11: redirigir al detalle de la factura / lista de facturas
+    if len(cargadas) == 1:
+        return redirect("cobranza:factura", pk=cargadas[0].pk)
+    return redirect("inicio")  # Task 11: lista de facturas para lotes de varias
+
+
+def _precio_del_grupo(factura, codigo):
+    return (Diferencia.objects.filter(factura=factura, tipo="PRECIO", prestacion__codigo=codigo)
+            .exclude(estado="RESUELTA").select_related("prestacion").order_by("prestacion__fecha", "prestacion__renglon"))
+
+
+def factura(request, pk):
+    f = get_object_or_404(Factura.objects.select_related("obra_social"), pk=pk)
+    grupos = {}
+    difs = (Diferencia.objects.filter(factura=f, tipo="PRECIO").exclude(estado="RESUELTA")
+            .select_related("prestacion").order_by("prestacion__codigo", "prestacion__fecha", "prestacion__renglon"))
+    for d in difs:
+        p = d.prestacion
+        g = grupos.get(p.codigo)
+        if g is None:
+            valor = valor_ub(f.obra_social, p.fecha)
+            g = grupos[p.codigo] = {
+                "codigo": p.codigo, "descripcion": p.descripcion, "cantidad": 0, "ub_esperada": p.ub_esperada,
+                "ub_implicita": p.importe / valor if valor else None, "nota": d.nota}
+        g["cantidad"] += 1
+    return render(request, "cobranza/factura_detalle.html", {"factura": f, "grupos": grupos.values()})
+
+
+@require_POST
+def crear_excepcion(request, pk, codigo):
+    f = get_object_or_404(Factura, pk=pk)
+    d = _precio_del_grupo(f, codigo).first()
+    if d is None:
+        messages.error(request, f"No hay renglones del código {codigo} que no cierren.")
+    else:
+        exc = crear_excepcion_desde_diferencia(d, request.user)
+        dato = f"{exc.ub:.4f}".replace(".", ",") + " U.B." if exc.ub is not None else "precio fijo"
+        messages.success(request, f"Excepción creada para {codigo} ({dato}, desde {exc.desde:%d/%m/%Y}). Se recalcularon las facturas de {f.obra_social.nombre}.")
+    return redirect("cobranza:factura", pk=f.pk)
+
+
+@require_POST
+def error_ctb(request, pk, codigo):
+    f = get_object_or_404(Factura, pk=pk)
+    nota = request.POST.get("nota", "").strip()
+    if not nota:
+        messages.error(request, "Escribí una nota para marcar el error del CTB.")
+    else:
+        difs = list(_precio_del_grupo(f, codigo))
+        for d in difs:
+            marcar_error_ctb(d, nota)
+        messages.success(request, f"{len(difs)} renglón(es) del código {codigo} marcados como error del CTB.")
+    return redirect("cobranza:factura", pk=f.pk)

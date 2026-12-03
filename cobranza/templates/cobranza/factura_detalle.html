@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Factura {{ factura.numero }}{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Factura {{ factura.numero }}</h1>
+<p class="nota">{{ factura.obra_social.nombre }} · {{ factura.profesional_nombre }} · período {{ factura.periodo|date:"m/Y" }}</p>
+<p class="cifra-media">{{ factura.total|pesos }}</p>
+
+<h2 class="etiqueta">Renglones que no cierran</h2>
+{% if grupos %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Código</th><th>Descripción</th><th class="derecha">Cant.</th><th class="derecha">U.B. esperada</th><th class="derecha">U.B. implícita</th><th>Acción</th></tr></thead>
+  <tbody>
+  {% for g in grupos %}
+  <tr>
+    <td>{{ g.codigo }}</td><td>{{ g.descripcion }}{% if g.nota %}<br><span class="nota">{{ g.nota }}</span>{% endif %}</td>
+    <td class="derecha">{{ g.cantidad }}</td>
+    <td class="derecha">{{ g.ub_esperada|default_if_none:"—" }}</td>
+    <td class="derecha">{{ g.ub_implicita|floatformat:2|default:"—" }}</td>
+    <td>
+      <form method="post" action="{% url 'cobranza:crear_excepcion' factura.pk g.codigo %}">{% csrf_token %}
+        <button class="enlace" type="submit">Crear excepción</button></form>
+      <form method="post" action="{% url 'cobranza:error_ctb' factura.pk g.codigo %}">{% csrf_token %}
+        <label class="nota" for="nota-{{ g.codigo }}">Nota</label>
+        <input type="text" id="nota-{{ g.codigo }}" name="nota" required maxlength="200">
+        <button class="enlace" type="submit">Es error del CTB</button></form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="cobrado">Todos los renglones cierran con el precio esperado.</p>{% endif %}
+{% endblock %}

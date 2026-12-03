@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -25,3 +26,19 @@ class ConfiguracionLaboratorio(models.Model):
     def con_logo(cls):
         """Fila con logo cargado: misma condición para /logo y para la cabecera."""
         return cls.objects.filter(pk=1).exclude(logo__isnull=True).exclude(logo=b"")
+
+
+class ArchivoSubido(models.Model):
+    """Archivo original subido por el usuario; el contenido vive en la base."""
+
+    FACTURA, RECIBO, TURNER = "FACTURA", "RECIBO", "TURNER"
+    TIPOS = [(FACTURA, "Factura"), (RECIBO, "Recibo"), (TURNER, "Nomenclador Turner")]
+
+    tipo = models.CharField(max_length=10, choices=TIPOS)
+    nombre = models.CharField(max_length=255)
+    contenido = models.BinaryField()
+    subido_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    subido = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.nombre

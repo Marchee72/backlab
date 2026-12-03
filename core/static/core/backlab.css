@@ -86,3 +86,14 @@ td { padding: 8px; border-bottom: 1px solid var(--renglon); }
   .titulo-grande { font-size: 34px; }
   .cifra-grande { font-size: 32px; }
 }
+
+/* avisos, subida y vista previa */
+.mensaje { border-left: 4px solid var(--cobrado); background: var(--renglon); padding: 8px 12px; margin: 0 0 16px; }
+.subida { display: grid; gap: 10px; max-width: 520px; }
+.subida input[type=file] { font: inherit; max-width: 100%; }
+.tarjeta { border: 1px solid var(--regla); padding: 14px 16px; margin: 0 0 16px; }
+.tarjeta h2 { margin: 0 0 4px; font-size: 18px; }
+.acciones { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 12px; }
+.enlace { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accion); text-decoration: underline; cursor: pointer; }
+.aviso { color: var(--sello); font-weight: 600; }
+.lista-sobria { margin: 6px 0; padding-left: 18px; }

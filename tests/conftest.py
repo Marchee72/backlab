@@ -21,3 +21,14 @@ def os_prueba(db):
 
 def leer_asset(nombre: str) -> bytes:
     return (Path(__file__).resolve().parent.parent / 'assets' / nombre).read_bytes()
+
+
+@pytest.fixture
+def subir(db):
+    """subir(nombre_asset) -> ArchivoSubido guardado en la base."""
+    return lambda nombre: subir_bytes(leer_asset(nombre), nombre.rsplit("/", 1)[-1])
+
+
+def subir_bytes(contenido: bytes, nombre: str = "x.TXT"):
+    from core.models import ArchivoSubido
+    return ArchivoSubido.objects.create(tipo="FACTURA", nombre=nombre, contenido=contenido)

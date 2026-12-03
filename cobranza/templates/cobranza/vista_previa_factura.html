@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Vista previa de facturas{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Vista previa</h1>
+<p class="nota">Todavía no se guardó nada. Revisá cada factura y confirmá.</p>
+{% for e in errores %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+{% if items %}
+<form method="post" action="{% url 'cobranza:confirmar' %}">{% csrf_token %}
+{% for it in items %}
+  <input type="hidden" name="archivo" value="{{ it.archivo.id }}">
+  <section class="tarjeta">
+  {% if it.invalido %}
+    <h2>{{ it.archivo.nombre }}</h2><p class="error">{{ it.invalido }}</p>
+  {% else %}{% with vp=it.vp l=it.vp.leida %}
+    <h2>Factura {{ l.numero }} · {{ l.profesional_nombre }}</h2>
+    <p class="nota">{% if vp.obra_social %}{{ vp.obra_social.nombre }}{% else %}Obra social {{ l.os_codigo }} desconocida{% endif %} · período {{ l.periodo|date:"m/Y" }} · {{ l.renglones|length }} renglones</p>
+    <p class="cifra-media">{{ l.total|pesos }}</p>
+    {% if not vp.obra_social %}
+      <p class="error">Obra social {{ l.os_codigo }} desconocida ({{ l.os_nombre }}).</p>
+      <button class="enlace" type="submit" formaction="{% url 'cobranza:crear_obra_social' %}" name="crear" value="{{ it.archivo.id }}" formnovalidate>Crear obra social</button>
+    {% else %}
+      {% if vp.controles %}<ul class="lista-sobria">{% for c in vp.controles %}<li class="error">{{ c }}</li>{% endfor %}</ul>{% else %}<p class="cobrado">Totales y conteos cierran.</p>{% endif %}
+      <p>{{ vp.renglones_que_no_cierran }} renglón{{ vp.renglones_que_no_cierran|pluralize:"es" }} no cierra{{ vp.renglones_que_no_cierran|pluralize:"n" }} con el precio esperado.</p>
+      {% if vp.existente %}
+        <p class="aviso">Esta factura ya existe (cargada el {{ vp.existente.fecha_recepcion|date:"d/m/Y" }}).</p>
+        <label><input type="checkbox" name="reemplazar_{{ it.archivo.id }}" value="1"> Reemplazar (conserva pagos y estados)</label>
+      {% endif %}
+    {% endif %}
+  {% endwith %}{% endif %}
+  </section>
+{% endfor %}
+  <div class="acciones">
+    <button class="boton" type="submit">Confirmar</button>
+    <a href="{% url 'cobranza:subir' %}">Cancelar</a>
+  </div>
+</form>
+{% else %}
+<p class="nota">No hay archivos para mostrar. <a href="{% url 'cobranza:subir' %}">Subir facturas</a></p>
+{% endif %}
+{% endblock %}

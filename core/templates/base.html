@@ -21,7 +21,7 @@
   <nav class="menu" aria-label="Principal">
     {% with actual=request.resolver_match.url_name %}
     <a href="{% url 'inicio' %}"{% if actual == 'inicio' %} class="on" aria-current="page"{% endif %}>Inicio</a>
-    <a href="#">Facturas</a>
+    <a href="{% url 'cobranza:subir' %}"{% if request.resolver_match.app_name == 'cobranza' %} class="on" aria-current="page"{% endif %}>Facturas</a>
     <a href="#">Recibos</a>
     <a href="#">Diferencias</a>
     <a href="#">Pacientes</a>
@@ -36,6 +36,7 @@
   </form>
   {% endif %}
 </header>
-<main class="pagina">{% block contenido %}{% endblock %}</main>
+<main class="pagina">
+{% for m in messages %}<p class="mensaje" role="status">{{ m }}</p>{% endfor %}{% block contenido %}{% endblock %}</main>
 </body>
 </html>

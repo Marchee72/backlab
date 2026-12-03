@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titulo %}Subir facturas{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Subir facturas</h1>
+<p class="nota">Archivos .TXT del CTB. Podés elegir varios a la vez; antes de guardar nada vas a ver una vista previa.</p>
+{% for e in errores %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+<form class="subida" method="post" enctype="multipart/form-data">{% csrf_token %}
+  <label for="archivos" class="etiqueta">Facturas (.TXT)</label>
+  <input type="file" id="archivos" name="archivos" multiple accept=".txt,.TXT" required>
+  <div><button class="boton" type="submit">Ver vista previa</button></div>
+</form>
+{% endblock %}

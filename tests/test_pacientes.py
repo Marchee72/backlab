@@ -2,7 +2,9 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.contrib.auth.models import User
 from django.db import connection
+from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -85,7 +87,7 @@ def test_cobrado_por_paciente(subir):
     c = cruzar(p)
     f = Factura.objects.get(numero="70615")
     assert abs(estado_de(f, date(2026, 12, 1)).porcentaje_cobrado - Decimal("0.95")) < Decimal("0.001")
-    assert abs(c.cobrado - c.liquidado * Decimal("0.95")) <= Decimal("0.01")
+    assert (c.liquidado, c.cobrado) == (Decimal("34476.00"), Decimal("32752.20"))
     assert c.pendiente == c.liquidado - c.cobrado
 
 
@@ -96,6 +98,7 @@ def test_varias_facturas_es_probable(os_prueba):
 
 
 def test_ultimos6_solo_con_mas_de_6_digitos_y_misma_obra_social(os_prueba):
+    os_prueba.regla_autorizacion = "ULTIMOS6"; os_prueba.save()
     otra = ObraSocial.objects.create(codigo="T2", nombre="Otra", grupo="OTRA", version_nbu=os_prueba.version_nbu)
     _fac(otra, "1", "228567"); _fac(os_prueba, "2", "228567")
     assert cruzar(_pac(_pres(), os_prueba, "C2026228567")).factura.numero == "2"  # ultimos6 y solo su obra social
@@ -127,9 +130,7 @@ def test_pegar_desde_planilla(admin_client, os_prueba):
 def test_pegar_requiere_login_y_csrf(client, os_prueba):
     pres = _pres()
     assert client.post(reverse("pacientes:pegar", args=[pres.pk]), {"filas": "x"}).status_code == 302
-    from django.test import Client
-    c = Client(enforce_csrf_checks=True); 
-    from django.contrib.auth.models import User
+    c = Client(enforce_csrf_checks=True)
     User.objects.create_user("u", password="p"); c.login(username="u", password="p")
     assert c.post(reverse("pacientes:pegar", args=[pres.pk]), {"filas": "x"}).status_code == 403
 
@@ -163,3 +164,36 @@ def test_cerrar_y_volver_a_cruzar_por_vista(admin_client, os_prueba):
     pres = _pres(); p = _pac(pres, os_prueba, "42")
     r = admin_client.post(reverse("pacientes:cerrar", args=[pres.pk]), follow=True)
     assert Diferencia.objects.filter(clave=f"PACIENTE:{p.id}:").exists() and "Volver a cruzar" in r.content.decode()
+
+
+def test_termina_en_los_ultimos6_es_probable(os_prueba):
+    _fac(os_prueba, "1", "9999228567")
+    c = cruzar(_pac(_pres(), os_prueba, "C2026228567"))
+    assert c.estado == "PROBABLE" and c.factura is None and len(c.prestaciones) == 1 and c.liquidado == 0
+
+
+def test_igual_con_ultimos6_coincidentes_es_probable_no_encontrado(os_prueba):
+    _fac(os_prueba, "1", "228567")  # os_prueba usa IGUAL
+    assert cruzar(_pac(_pres(), os_prueba, "1228567")).estado == "PROBABLE"
+
+
+def test_claves_vacias_no_coinciden(os_prueba):
+    _fac(os_prueba, "1", "", "000000", "0")
+    assert cruzar(_pac(_pres(), os_prueba, "1000000")).estado == "NO_ENCONTRADO"  # ultimos6 = ceros
+    assert cruzar(_pac(_pres(), os_prueba, "0")).estado == "SIN_AUTORIZACION"
+    assert cruzar(_pac(_pres(), os_prueba, "5", orden_manual="000")).estado == "NO_ENCONTRADO"
+
+
+def test_probable_no_toca_la_diferencia(os_prueba):
+    pres = _pres(); p = _pac(pres, os_prueba, "1228567")
+    cerrar_presentacion(pres)
+    _fac(os_prueba, "1", "228567")
+    assert cruzar(p).estado == "PROBABLE" and cerrar_presentacion(pres) == 0
+    assert Diferencia.objects.get(clave=f"PACIENTE:{p.id}:").estado == "PENDIENTE"
+
+
+def test_borrar_paciente_conserva_la_diferencia(os_prueba):
+    pres = _pres(); p = _pac(pres, os_prueba, "1228567")
+    cerrar_presentacion(pres)
+    p.delete()
+    assert Diferencia.objects.filter(tipo="PACIENTE_NO_ENCONTRADO", paciente=None).count() == 1

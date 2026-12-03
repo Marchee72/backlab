@@ -11,7 +11,7 @@ from cobranza.models import Factura
 from control.models import Diferencia
 from core.inicio import cambios_recientes, indicaciones, meses_de_edad
 from pacientes.models import PacientePresentado, Presentacion
-from precios.models import ExcepcionUB, ObraSocial, ValorUB, VersionNBU
+from precios.models import ExcepcionUB, ObraSocial, RelacionTurner, ValorUB, VersionNBU
 from tests.test_metricas import db_octubre  # noqa: F401  (fixture: 8 facturas de octubre + recibo 30/11)
 
 HOY = date(2026, 12, 3)
@@ -121,6 +121,14 @@ def test_cambio_reciente(os_prueba, admin_user):
     assert (c_edit.antes, c_edit.despues, c_edit.quien) == ("$ 1.000,00", "$ 1.100,50", admin_user.get_username())
     assert "U.B. TEST" in c_edit.que and c_edit.url_historial == reverse("admin:precios_valorub_history", args=[v.pk])
     assert (c_alta.antes, c_alta.despues, c_alta.quien) == ("—", "$ 1.000,00", "sistema")
+
+
+def test_componentes_con_espacio_tras_la_coma(db):
+    # la celda corta entre códigos, nunca adentro de uno
+    r = RelacionTurner(codigo_factura="9998", componentes="C,HDL,LDL,TGL")
+    r._history_date = timezone.now() + timedelta(days=1)
+    r.save()
+    assert cambios_recientes(1)[0].despues == "C, HDL, LDL, TGL"
 
 
 def test_cambios_con_obra_social_borrada(db):

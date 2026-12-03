@@ -247,7 +247,7 @@ details.ver-datos summary { cursor: pointer; font-weight: 600; color: var(--acci
   .firma .nota { display: none; } /* el último cambio está abajo, en «Últimos cambios» */
   .estado-parcial { white-space: normal; }
   .tabla-deuda th, .tabla-deuda td, .tabla-cambios th, .tabla-cambios td { padding-left: 4px; padding-right: 4px; }
-  .tabla-cambios td:nth-child(4) { overflow-wrap: anywhere; } /* «C,HDL,LDL,TGL» no tiene dónde cortar */
+  .tabla-cambios td:nth-child(4) { overflow-wrap: break-word; } /* solo si un código solo no entra */
   .tabla-cambios th { letter-spacing: 0; }
   .col-sec { display: none; } /* la deuda entra en 360 px: obra social, factura, saldo y estado */
   .elegir-mes { justify-content: flex-start; }

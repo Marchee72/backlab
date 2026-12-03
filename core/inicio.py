@@ -146,6 +146,8 @@ def _txt(campo, v):
         return "—"
     if campo in ("valor", "precio_fijo", "costo_estimado"):
         return pesos(v)
+    if campo == "componentes":  # «C, HDL, LDL» corta entre códigos, nunca adentro de uno
+        return ", ".join(c.strip() for c in v.split(",") if c.strip())
     return _ub(v) if isinstance(v, Decimal) else str(v)
 
 

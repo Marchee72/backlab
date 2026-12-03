@@ -1,6 +1,5 @@
-from datetime import date
-
 from collections import defaultdict
+from datetime import date
 from decimal import Decimal
 
 from django.contrib import messages
@@ -13,7 +12,7 @@ from cobranza.estados import parsear_importe
 from precios.models import ObraSocial
 
 from .cruce import cerrar_presentacion, construir_indice, cruzar
-from .derivaciones import buscar_pacientes, controlar_derivacion
+from .derivaciones import buscar_pacientes, controlar_derivacion, normalizar
 from .forms import DocumentoForm, FilasFormSet
 from .models import Derivacion, PacientePresentado, Presentacion
 from .pegado import parsear_filas
@@ -118,13 +117,16 @@ def derivaciones(request):
     if lab:
         qs = qs.filter(laboratorio=lab)
     filas = list(qs)
-    por_pac, por_mes = defaultdict(Decimal), defaultdict(Decimal)
+    por_pac, por_mes, nombres = defaultdict(Decimal), defaultdict(Decimal), {}
     for d in filas:
-        por_pac[d.paciente.nombre if d.paciente else None] += d.importe_sin_iva
+        clave = normalizar(d.paciente.nombre) if d.paciente else None
+        nombres.setdefault(clave, d.paciente.nombre if d.paciente else None)  # se muestra la primera grafía
+        por_pac[clave] += d.importe_sin_iva
         por_mes[(d.fecha.year, d.fecha.month)] += d.importe_sin_iva
     return render(request, "pacientes/derivaciones.html", {
         "derivaciones": filas, "mes": mes, "lab": lab, "laboratorios": Derivacion.LABORATORIOS,
-        "por_paciente": sorted(por_pac.items(), key=lambda kv: (kv[0] is None, -kv[1])),
+        "por_paciente": sorted(((nombres[k], t) for k, t in por_pac.items()), key=lambda kv: (kv[0] is None, -kv[1])),
+        "q": g.get("q", ""), "opciones": buscar_pacientes(g.get("q", "")) if any(d.paciente_id is None for d in filas) else [],
         "por_mes": [(f"{m:02d}/{y}", t) for (y, m), t in sorted(por_mes.items(), reverse=True)]})
 
 
@@ -157,13 +159,12 @@ def cargar_derivaciones(request):
 @require_POST
 def asignar_derivacion(request, pk):
     d = get_object_or_404(Derivacion, pk=pk)
-    coinciden = buscar_pacientes(request.POST.get("q", "")) if request.POST.get("q", "").strip() else []
-    if len(coinciden) == 1:
-        d.paciente = coinciden[0]
+    p = PacientePresentado.objects.filter(pk=request.POST.get("paciente_id") or 0).first()
+    if p is None:
+        messages.error(request, "Elegí un paciente de la lista.")
+    else:
+        d.paciente = p
         d.save(update_fields=["paciente"])
         controlar_derivacion(d)
         messages.success(request, "Paciente asignado.")
-    else:
-        messages.error(request, "No hay un único paciente con ese nombre: " + (
-            f"hay {len(coinciden)} coincidencias, escribí más del nombre." if coinciden else "no se encontró entre los presentados."))
     return redirect("pacientes:derivaciones")

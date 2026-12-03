@@ -78,7 +78,7 @@ def test_asignar_paciente_resuelve_sinpac(os_prueba):
     User.objects.create_user("u", password="p")
     from django.test import Client
     c = Client(); c.login(username="u", password="p")
-    r = c.post(reverse("pacientes:asignar_derivacion", args=[d.pk]), {"q": "munoz jose"})
+    r = c.post(reverse("pacientes:asignar_derivacion", args=[d.pk]), {"paciente_id": p.pk})
     assert r.status_code == 302
     d.refresh_from_db()
     assert d.paciente_id == p.pk
@@ -145,3 +145,103 @@ def test_importe_invalido_no_guarda_nada(db):
              "form-INITIAL_FORMS": "0", "form-0-analisis": "X", "form-0-importe": "1.234"}
     r = c.post(reverse("pacientes:cargar_derivaciones"), datos)
     assert r.status_code == 200 and not Derivacion.objects.exists() and b"Importe" in r.content
+
+
+def _login():
+    from django.test import Client
+    User.objects.get_or_create(username="u")[0].set_password("p")
+    u = User.objects.get(username="u"); u.set_password("p"); u.save()
+    c = Client(); c.login(username="u", password="p")
+    return c
+
+
+def test_asignar_por_id_con_nombres_repetidos(os_prueba):
+    d = _deriv(_precio_urocultivo())
+    p1, p2 = _paciente(os_prueba), _paciente(os_prueba)  # mismo nombre, dos presentaciones
+    c = _login()
+    c.post(reverse("pacientes:asignar_derivacion", args=[d.pk]), {"paciente_id": p2.pk})
+    d.refresh_from_db()
+    assert d.paciente_id == p2.pk != p1.pk
+
+
+def test_asignar_id_inexistente_no_cambia_nada(db):
+    d = _deriv(_precio_urocultivo())
+    r = _login().post(reverse("pacientes:asignar_derivacion", args=[d.pk]), {"paciente_id": 999999}, follow=True)
+    d.refresh_from_db()
+    assert d.paciente_id is None and Diferencia.objects.get(clave=f"DERIVSINPAC:{d.id}:").estado == "PENDIENTE"
+    assert "paciente" in r.content.decode().lower()
+
+
+def test_asignar_anonimo_redirige(db):
+    from django.test import Client
+    d = _deriv(_precio_urocultivo())
+    r = Client().post(reverse("pacientes:asignar_derivacion", args=[d.pk]), {"paciente_id": 1})
+    assert r.status_code == 302 and "login" in r["Location"]
+    d.refresh_from_db(); assert d.paciente_id is None
+
+
+def test_listado_ofrece_select_de_pacientes_con_fecha(os_prueba):
+    _deriv(100, codigo="")
+    _paciente(os_prueba)
+    html = _login().get(reverse("pacientes:derivaciones"), {"q": "munoz"}).content.decode()
+    assert 'name="paciente_id"' in html and "03/12/2026" in html
+
+
+def _dos_nomencladores():
+    from precios.models import NomencladorTurner
+    viejo = NomencladorTurner.objects.create(fecha=date(2030, 1, 1))
+    nuevo = NomencladorTurner.objects.create(fecha=date(2030, 6, 1))
+    ItemTurner.objects.create(nomenclador=viejo, codigo="ZZ1", analisis="x", precio=Decimal("100"), orden=1)
+    ItemTurner.objects.create(nomenclador=nuevo, codigo="ZZ1", analisis="x", precio=Decimal("200"), orden=1)
+    return viejo, nuevo
+
+
+def _dif_zz1(fecha, importe, os_):
+    d = Derivacion.objects.create(paciente=_paciente(os_), laboratorio="TURNER", analisis="x", codigo_turner="ZZ1",
+                                  importe=Decimal(importe), documento="D", fecha=fecha)
+    controlar_derivacion(d)
+    return Diferencia.objects.filter(clave=f"DERIV:{d.id}:").first()
+
+
+def test_elige_nomenclador_por_fecha(os_prueba):
+    # los nomencladores de prueba (2030) son posteriores al real (2026-12-03): fechas relativas a ellos
+    _dos_nomencladores()
+    entre = _dif_zz1(date(2030, 3, 1), "100", os_prueba)  # vigente: viejo (100) -> sin diferencia
+    assert entre is None
+    entre = _dif_zz1(date(2030, 3, 1), "200", os_prueba)  # contra 100: diferencia 100, no aproximada
+    assert entre.monto == Decimal("100.00") and "aproximado" not in entre.descripcion
+    despues = _dif_zz1(date(2031, 1, 1), "100", os_prueba)  # vigente: nuevo (200)
+    assert despues.monto == Decimal("-100.00") and "aproximado" not in despues.descripcion
+    assert _dif_zz1(date(2031, 1, 1), "200", os_prueba) is None
+
+
+def test_antes_del_primero_usa_el_mas_antiguo_aproximado(os_prueba):
+    from precios.models import NomencladorTurner
+    NomencladorTurner.objects.all().delete()
+    _dos_nomencladores()
+    dif = _dif_zz1(date(2020, 1, 1), "150", os_prueba)  # el más antiguo (100)
+    assert dif.monto == Decimal("50.00") and "aproximado" in dif.descripcion
+
+
+def test_sin_codigo_o_otro_laboratorio_cierra_deriv(os_prueba):
+    for cambio in ({"codigo_turner": ""}, {"laboratorio": "CIBIC"}):
+        d = _deriv(_precio_urocultivo() + 100, _paciente(os_prueba))
+        assert Diferencia.objects.get(clave=f"DERIV:{d.id}:").estado == "PENDIENTE"
+        for k, v in cambio.items():
+            setattr(d, k, v)
+        d.save(); controlar_derivacion(d)
+        assert Diferencia.objects.get(clave=f"DERIV:{d.id}:").estado == "RESUELTA"
+
+
+def test_sin_nomenclador_no_es_aproximado(db):
+    from precios.models import NomencladorTurner
+    from precios.turner import nomenclador_vigente
+    NomencladorTurner.objects.all().delete()
+    assert nomenclador_vigente(FECHA) == (None, False)
+
+
+def test_costo_por_paciente_agrupa_por_nombre_normalizado(os_prueba):
+    _deriv(100, _paciente(os_prueba, "MUÑOZ, JOSÉ"), codigo="")
+    _deriv(50, _paciente(os_prueba, "munoz jose"), codigo="")
+    r = _login().get(reverse("pacientes:derivaciones"))
+    assert len(r.context["por_paciente"]) == 1 and r.context["por_paciente"][0][1] == Decimal("150.00")

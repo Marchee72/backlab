@@ -26,7 +26,7 @@ def buscar_pacientes(q: str) -> list[PacientePresentado]:
     if not palabras:
         return list(pacientes[:LIMITE_BUSQUEDA])
     res = []
-    for p in pacientes:
+    for p in pacientes.iterator():
         n = normalizar(p.nombre)
         if all(w in n for w in palabras):
             res.append(p)

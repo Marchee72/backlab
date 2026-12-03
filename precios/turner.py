@@ -27,7 +27,8 @@ def nomenclador_vigente(fecha: date) -> tuple[NomencladorTurner | None, bool]:
     n = NomencladorTurner.objects.filter(fecha__lte=fecha).first()  # orden por defecto: el más nuevo
     if n is not None:
         return n, False
-    return NomencladorTurner.objects.last(), True
+    n = NomencladorTurner.objects.last()
+    return n, n is not None
 
 
 def costo_turner(codigo_factura: str, fecha: date) -> Costo:

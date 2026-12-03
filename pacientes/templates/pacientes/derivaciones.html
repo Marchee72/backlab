@@ -8,6 +8,7 @@
   <label>Mes <input type="month" name="mes" value="{{ mes }}"></label>
   <label>Laboratorio <select name="laboratorio"><option value="">Todos</option>
     {% for k, v in laboratorios %}<option value="{{ k }}"{% if lab == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Buscar paciente para asignar <input type="search" name="q" value="{{ q }}" placeholder="Nombre, sin tildes ni puntos"></label>
   <button class="boton" type="submit">Filtrar</button>
   <a href="{% url 'pacientes:cargar_derivaciones' %}">Cargar documento</a>
 </form>
@@ -19,7 +20,8 @@
   <tr id="d{{ d.pk }}"><td>{{ d.fecha|date:"d/m/Y" }}</td><td>{{ d.get_laboratorio_display }}</td><td>{{ d.documento }}</td>
     <td>{% if d.paciente %}{{ d.paciente.nombre }}{% else %}
       <form class="cambio" method="post" action="{% url 'pacientes:asignar_derivacion' d.pk %}">{% csrf_token %}
-        <input name="q" aria-label="Nombre del paciente" placeholder="Nombre del paciente" required>
+        <select name="paciente_id" aria-label="Paciente" required><option value="">Elegí…</option>
+          {% for o in opciones %}<option value="{{ o.pk }}">{{ o.nombre }} ({{ o.presentacion.fecha|date:"d/m/Y" }})</option>{% endfor %}</select>
         <button class="boton" type="submit">Asignar</button></form>{% endif %}</td>
     <td>{{ d.analisis }}</td><td>{{ d.codigo_turner }}</td>
     <td class="derecha">{{ d.importe|pesos }}{% if d.incluye_iva %}<br><span class="nota">con IVA</span>{% endif %}</td>

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Presentación {{ pres.fecha|date:"d/m/Y" }}{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Presentación del {{ pres.fecha|date:"d/m/Y" }}</h1>
+<p class="nota">{{ pres.nota }}{% if pres.cerrada %} · Cerrada{% endif %}</p>
+<div class="acciones"><a href="{% url 'pacientes:lista' %}">Volver a presentaciones</a>
+  <form method="post" action="{% url 'pacientes:cerrar' pres.pk %}">{% csrf_token %}
+    <button class="boton" type="submit">{% if pres.cerrada %}Volver a cruzar{% else %}Cerrar presentación{% endif %}</button></form></div>
+{% if filas %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Obra social</th><th>Paciente</th><th>Autorización</th><th>Atendió</th><th>Notas</th><th>Resultado</th><th>Factura</th><th class="derecha">Prestaciones</th><th class="derecha">Liquidado</th><th class="derecha">Cobrado</th><th class="derecha">Pendiente</th><th class="derecha">Dif. vs presentado</th><th>Orden a mano</th></tr></thead>
+  <tbody>
+  {% for p, c, dif in filas %}
+  <tr>
+    <td>{{ p.obra_social.nombre }}</td><td>{{ p.nombre }}</td><td>{{ p.autorizacion }}</td><td>{{ p.get_atendio_display }}</td><td>{{ p.notas }}</td>
+    <td>{% if c.estado == "ENCONTRADO" %}<b class="cobrado">Encontrado</b>
+        {% elif c.estado == "MANUAL" %}<b class="cobrado">Orden a mano</b>
+        {% elif c.estado == "NO_ENCONTRADO" %}<b class="vencido">No encontrado</b>
+        {% elif c.estado == "PROBABLE" %}<span class="sello">Probable</span><br><span class="nota">En varias facturas: elegí la orden a mano</span>
+        {% else %}<b>Sin autorización</b>{% endif %}</td>
+    <td>{% if c.factura %}<a href="{% url 'cobranza:factura' c.factura.pk %}">{{ c.factura.numero }}</a>{% endif %}</td>
+    <td class="derecha">{{ c.prestaciones|length }}</td>
+    <td class="derecha">{% if c.factura %}{{ c.liquidado|pesos }}{% endif %}</td>
+    <td class="derecha">{% if c.factura %}<span class="cobrado">{{ c.cobrado|pesos }}</span>{% endif %}</td>
+    <td class="derecha">{% if c.factura %}{{ c.pendiente|pesos }}{% endif %}</td>
+    <td class="derecha">{% if dif is not None %}{{ dif|pesos }}{% endif %}</td>
+    <td><form class="cambio" method="post" action="{% url 'pacientes:orden' p.pk %}">{% csrf_token %}
+      <input name="orden_manual" value="{{ p.orden_manual }}" maxlength="40" aria-label="Orden a mano" placeholder="N.º de orden">
+      <button class="boton" type="submit">Guardar</button></form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">Todavía no hay pacientes en esta presentación.</p>{% endif %}
+
+<h2 class="etiqueta">Pegar filas de una planilla</h2>
+<p class="nota">Columnas separadas por tab: obra social (grupo o código), paciente, autorización, atendió (Yaco o Cande), notas.</p>
+<form class="formulario" method="post" action="{% url 'pacientes:pegar' pres.pk %}">{% csrf_token %}
+  <input type="hidden" name="accion" value="previa">
+  <label for="p-filas">Filas</label><textarea id="p-filas" name="filas" rows="6" required></textarea>
+  <div><button class="boton" type="submit">Ver vista previa</button></div>
+</form>
+
+<h2 class="etiqueta">Agregar un paciente</h2>
+<form class="formulario" method="post" action="{% url 'pacientes:agregar' pres.pk %}">{% csrf_token %}
+  <label for="a-os">Obra social</label>
+  <select id="a-os" name="obra_social" required><option value="">Elegí…</option>{% for o in obras %}<option value="{{ o.pk }}">{{ o.nombre }}</option>{% endfor %}</select>
+  <label for="a-nombre">Paciente</label><input type="text" id="a-nombre" name="nombre" maxlength="120" required>
+  <label for="a-aut">Autorización</label><input type="text" id="a-aut" name="autorizacion" maxlength="40">
+  <label for="a-atendio">Atendió</label>
+  <select id="a-atendio" name="atendio"><option value="">—</option>{% for k, v in atendio %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+  <label for="a-total">Total presentado</label><input type="text" id="a-total" name="total" inputmode="decimal" placeholder="1.234,56">
+  <label for="a-notas">Notas</label><input type="text" id="a-notas" name="notas" maxlength="300">
+  <div><button class="boton" type="submit">Agregar</button></div>
+</form>
+{% endblock %}

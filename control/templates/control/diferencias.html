@@ -16,13 +16,14 @@
 {% if diferencias %}
 <div class="tabla-scroll">
 <table>
-  <thead><tr><th>Tipo</th><th>Descripción</th><th class="derecha">Monto</th><th>Factura / recibo</th><th>Detectada</th><th>Límite de reclamo</th><th>Estado</th><th>Nota</th><th>Cambiar</th></tr></thead>
+  <thead><tr><th>Tipo</th><th>Descripción</th><th class="derecha">Monto</th><th>Factura / recibo</th><th>Paciente</th><th>Detectada</th><th>Límite de reclamo</th><th>Estado</th><th>Nota</th><th>Cambiar</th></tr></thead>
   <tbody>
   {% for d in diferencias %}
   <tr{% if d.alerta %} class="{{ d.alerta }}"{% endif %}>
     <td>{{ d.tipo }}</td><td>{{ d.descripcion }}</td><td class="derecha">{% if d.monto is not None %}{{ d.monto|pesos }}{% endif %}</td>
     <td>{% if d.factura %}<a href="{% url 'cobranza:factura' d.factura.pk %}">Factura {{ d.factura.numero }}</a> · {{ d.factura.obra_social.nombre }}{% endif %}
         {% if d.recibo %}{% if d.factura %}<br>{% endif %}Recibo {{ d.recibo.numero }} ({{ d.recibo.fecha|date:"d/m/Y" }}){% endif %}</td>
+    <td>{% if d.paciente %}<a href="{% url 'pacientes:detalle' d.paciente.presentacion_id %}">{{ d.paciente.nombre }}</a>{% endif %}</td>
     <td>{{ d.detectada|date:"d/m/Y" }}</td>
     <td>{% if d.fecha_limite_reclamo %}{{ d.fecha_limite_reclamo|date:"d/m/Y" }}
       {% if d.alerta == "vencida" %}<br><b class="plazo-vencida">Vencida hace {% widthratio d.dias -1 1 %} días</b>

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Pacientes{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Pacientes presentados</h1>
+<p class="nota">Cada presentación es una tanda de pacientes que se mandó a facturar. Se cruzan con las facturas cargadas.</p>
+{% if presentaciones %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha</th><th>Nota</th><th class="derecha">Pacientes</th><th>Estado</th></tr></thead>
+  <tbody>{% for p in presentaciones %}
+    <tr><td><a href="{% url 'pacientes:detalle' p.pk %}">{{ p.fecha|date:"d/m/Y" }}</a></td><td>{{ p.nota }}</td>
+        <td class="derecha">{{ p.pacientes.all|length }}</td><td>{% if p.cerrada %}Cerrada{% else %}Abierta{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+{% else %}<p class="nota">Todavía no hay presentaciones.</p>{% endif %}
+<h2 class="etiqueta">Nueva presentación</h2>
+<form class="formulario" method="post">{% csrf_token %}
+  <label for="n-fecha">Fecha</label><input type="date" id="n-fecha" name="fecha" value="{{ hoy|date:'Y-m-d' }}" required>
+  <label for="n-nota">Nota</label><input type="text" id="n-nota" name="nota" maxlength="200">
+  <div><button class="boton" type="submit">Crear presentación</button></div>
+</form>
+{% endblock %}

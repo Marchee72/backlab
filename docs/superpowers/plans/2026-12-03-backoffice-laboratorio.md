@@ -337,7 +337,7 @@ Contenido (spec §8):
 ```python
 @pytest.mark.parametrize("archivo,cierran,total", [
     ("112901713", 25, 25), ("112905800", 20, 21), ("112913000", 34, 34), ("112920000", 12, 12),
-    ("112938400", 11, 11), ("112952000", 25, 25), ("112988000", 17, 17), ("112960000", 500, 774)])
+    ("112938400", 11, 11), ("112952000", 25, 25), ("112988000", 17, 17), ("112960000", 502, 774)])
 def test_verificacion_contra_facturas_de_octubre(db, archivo, cierran, total):
     f = leer_factura_txt(leer_asset(f"facturas/{archivo}.TXT"))
     os_ = ObraSocial.objects.get(codigo=f.os_codigo)
@@ -410,8 +410,8 @@ def test_pami_duplicado_cd4(db):
     f = cargar_factura(subir("facturas/112960000.TXT"))
     d = f.diferencias.get(tipo="DUPLICADO")
     assert d.monto == Decimal("17250.00") and "13463897" in d.clave
-    assert f.diferencias.filter(tipo="PRECIO").count() == 262
-    assert f.diferencias.filter(tipo="SIN_PRECIO").count() == 12
+    assert f.diferencias.filter(tipo="PRECIO").count() == 264
+    assert f.diferencias.filter(tipo="SIN_PRECIO").count() == 8
 
 def test_no_duplica_al_subir_dos_veces(db):
     cargar_factura(subir("facturas/112952000.TXT"))

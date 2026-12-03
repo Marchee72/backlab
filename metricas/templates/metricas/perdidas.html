@@ -1,5 +1,6 @@
 {% extends "metricas/base_metricas.html" %}
 {% load formatos %}
+{% block exportar %}<a href="?{{ qs_export }}&tabla=analisis">Exportar análisis a Excel</a> <a href="?{{ qs_export }}&tabla=prestaciones">Exportar prestaciones a Excel</a>{% endblock %}
 {% block tabla %}
 <h2>Análisis que pierden</h2>
 {% if analisis %}
@@ -19,7 +20,6 @@
 {% else %}<p class="nota">Ningún análisis pierde en este período.</p>{% endif %}
 <h2>Prestaciones con pérdida</h2>
 {% if prestaciones %}
-<p class="nota">La exportación a Excel trae la tabla de análisis; el detalle por prestación está en Prestaciones.</p>
 <div class="tabla-scroll">
 <table>
   <thead><tr><th>Factura</th><th>Obra social</th><th>Fecha</th><th>Código</th><th>Descripción</th><th class="derecha">Facturado</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th></tr></thead>

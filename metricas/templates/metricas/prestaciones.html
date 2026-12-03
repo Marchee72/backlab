@@ -16,7 +16,7 @@
   <tr><td>{{ f.factura }}</td><td>{{ f.grupo_os }}</td><td>{{ f.fecha|date:"d/m/Y" }}</td><td>{{ f.codigo }}</td><td>{{ f.descripcion }}</td>
     <td class="derecha">{{ f.facturado|pesos }}</td><td class="derecha">{{ f.esperado|pesos }}</td>
     <td class="derecha">{% if f.aproximado %}≈ {% endif %}{{ f.costo|pesos }}</td>
-    <td class="derecha{% if f.ganancia < 0 %} vencido{% endif %}">{% if f.aproximado %}≈ {% endif %}{{ f.ganancia|pesos }}</td>
+    <td class="derecha{% if f.ganancia is not None and f.ganancia < 0 %} vencido{% endif %}">{% if f.aproximado %}≈ {% endif %}{{ f.ganancia|pesos }}</td>
     <td class="derecha">{% if f.aproximado %}≈ {% endif %}{{ f.margen|porcentaje }}</td></tr>
   {% endfor %}
   </tbody>

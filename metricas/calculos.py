@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.db.models import Q
 from django.utils import timezone
 
 from cobranza.estados import estado_de
@@ -151,27 +152,40 @@ class FilaOS:
     con_perdida: int
     perdida: Decimal
     facturado_sin_costo: Decimal
-    control: Decimal  # suma de renglones − total de la factura
+    control: Decimal  # suma de |suma de renglones − total| por factura: los errores no se compensan
     aproximado: bool
+    facturas_con_diferencia: str = ""  # números de las facturas cuyo control no da cero
 
 
-def por_obra_social(fs) -> list[FilaOS]:
+def por_obra_social(fs, periodo: tuple[date, date] | None = None) -> list[FilaOS]:
+    """`periodo` = (desde, hasta): suma las facturas del período sin renglones (su diferencia es su total)."""
     grupos = defaultdict(list)
     for f in fs:
         grupos[f.grupo_os].append(f)
-    totales = dict(Factura.objects.filter(pk__in={f.factura_id for f in fs}).values_list("pk", "total"))
+    cond = Q(pk__in={f.factura_id for f in fs})
+    if periodo:
+        cond |= Q(periodo__gte=periodo[0], periodo__lte=periodo[1], historica=False)
+    facturas = list(Factura.objects.filter(cond).select_related("obra_social"))
+    por_grupo = defaultdict(list)
+    for fac in facturas:
+        por_grupo[fac.obra_social.grupo].append(fac)
+        grupos.setdefault(fac.obra_social.grupo, [])
+    renglones = defaultdict(Decimal)
+    for f in fs:
+        renglones[f.factura_id] += f.facturado
     out = []
     for grupo, g in sorted(grupos.items()):
         con = [f for f in g if f.ganancia is not None]
         fact_con = _suma(f.facturado for f in con)
         ganancia = _suma(f.ganancia for f in con)
-        ids = {f.factura_id for f in g}
         total = _suma(f.facturado for f in g)
+        difs = {fac.numero: renglones[fac.pk] - fac.total for fac in por_grupo[grupo]}
         out.append(FilaOS(
-            grupo, ", ".join(sorted({f.factura for f in g})), len(g), len(con), total, fact_con,
+            grupo, ", ".join(sorted(fac.numero for fac in por_grupo[grupo])), len(g), len(con), total, fact_con,
             _suma(f.costo for f in con), ganancia, _margen(ganancia, fact_con),
             sum(1 for f in con if f.ganancia < 0), _suma(f.ganancia for f in con if f.ganancia < 0),
-            total - fact_con, total - _suma(totales[i] for i in ids), any(f.aproximado for f in con)))
+            total - fact_con, _suma(abs(d) for d in difs.values()), any(f.aproximado for f in con),
+            ", ".join(n for n, d in sorted(difs.items()) if d != 0)))
     return out
 
 
@@ -220,3 +234,8 @@ def por_quien_atendio(desde: date, hasta: date) -> list[FilaAtendio]:
         cuenta[k] += 1
         liquidado[k] += cruzar(p, indice).liquidado
     return [FilaAtendio(k, cuenta[k], liquidado[k]) for k in ("YACO", "CANDE", "") if cuenta[k]]
+
+
+def celdas_aproximadas(fs) -> set:
+    """{(código, obra social)} cuya ganancia usa algún costo aproximado."""
+    return {(f.codigo, f.grupo_os) for f in fs if f.ganancia is not None and f.aproximado}

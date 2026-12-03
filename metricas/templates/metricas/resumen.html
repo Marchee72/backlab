@@ -4,7 +4,7 @@
 {% if r.aproximado %}<p class="nota">≈ Incluye costos aproximados: son prestaciones anteriores al primer nomenclador Turner cargado.</p>{% endif %}
 <div class="tarjeta">
   <div class="etiqueta">Ganancia{% if r.aproximado %} ≈{% endif %}</div>
-  <div class="cifra-grande{% if r.ganancia < 0 %} vencido{% endif %}">{% if r.aproximado %}≈ {% endif %}{{ r.ganancia|pesos }}</div>
+  <div class="cifra-grande{% if r.ganancia is not None and r.ganancia < 0 %} vencido{% endif %}">{% if r.aproximado %}≈ {% endif %}{{ r.ganancia|pesos }}</div>
   <p class="nota">Margen global {% if r.aproximado %}≈ {% endif %}{{ r.margen|porcentaje }} sobre lo facturado con costo</p>
 </div>
 <div class="tabla-scroll">

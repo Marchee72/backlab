@@ -8,7 +8,7 @@ from django.urls import reverse
 from openpyxl import load_workbook
 
 from cobranza.cargas import cargar_factura, cargar_recibos
-from cobranza.models import Factura
+from cobranza.models import Factura, Prestacion
 from core.exportar import respuesta_xlsx
 from metricas.calculos import (
     filas, matriz, perdidas, por_analisis, por_obra_social, por_quien_atendio, resumen)
@@ -113,31 +113,78 @@ def test_por_quien_atendio_sin_n_mas_1(db_octubre, django_assert_max_num_queries
     assert not hasattr(r["YACO"], "nombre")
 
 
+def _filas_xlsx(client, nombre, **params):
+    x = client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10", "formato": "xlsx", **params})
+    assert x["Content-Type"] == XLSX, nombre
+    ws = load_workbook(io.BytesIO(x.content)).active
+    return x, [[c.value for c in r] for r in ws.iter_rows()]
+
+
 def test_pantallas_y_xlsx(admin_client, db_octubre):
     pres = Presentacion.objects.create(fecha=date(2026, 10, 20))
     PacientePresentado.objects.create(presentacion=pres, obra_social=ObraSocial.objects.get(grupo="PAMI"), nombre="SECRETO", atendio="YACO")
-    for nombre in ("resumen", "analisis", "obra_social", "matriz", "perdidas", "prestaciones", "atendio"):
-        r = admin_client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10"})
-        assert r.status_code == 200, nombre
-        x = admin_client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10", "formato": "xlsx"})
-        assert x["Content-Type"] == XLSX, nombre
-        ws = load_workbook(io.BytesIO(x.content)).active
-        assert ws.max_row >= 2 and ws.max_column >= 2, nombre
+    fs = filas(*OCT)
+    esperado = {
+        "resumen": 13, "analisis": len(por_analisis(fs)), "obra_social": len(por_obra_social(fs)),
+        "matriz": len(matriz(fs)[1]), "perdidas": len(perdidas(fs)[0]), "prestaciones": len(fs), "atendio": 1}
+    for nombre, n in esperado.items():
+        assert admin_client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10"}).status_code == 200, nombre
+        x, filas_x = _filas_xlsx(admin_client, nombre)
+        assert len(filas_x) == 1 + n, nombre
         assert b"SECRETO" not in x.content
-    r = admin_client.get(reverse("metricas:analisis"), {"mes": "2026-10"})
-    assert "≈" in r.content.decode()
+    html = admin_client.get(reverse("metricas:analisis"), {"mes": "2026-10"}).content.decode()
+    assert "≈" in html
+    html = admin_client.get(reverse("metricas:atendio"), {"mes": "2026-10"}).content.decode()
+    assert "fecha de presentación" in html
 
 
-def test_xlsx_numeros_y_fechas(admin_client, db_octubre):
-    x = admin_client.get(reverse("metricas:prestaciones"), {"mes": "2026-10", "formato": "xlsx", "grupo": "PAMI", "codigo": "0005"})
-    ws = load_workbook(io.BytesIO(x.content)).active
-    cab = [c.value for c in ws[1]]
-    assert cab[:6] == ["Factura", "Obra social", "Fecha", "Código", "Descripción", "Facturado"]
-    assert ws.max_row == 1 + 1 or ws.max_row > 1
-    fila = [c for c in ws[2]]
-    assert all(r[3].value == "0005" and r[1].value == "PAMI" for r in ws.iter_rows(min_row=2))
-    assert isinstance(fila[5].value, (int, float)) and fila[5].number_format == "#,##0.00"
-    assert isinstance(fila[2].value, date)
+def test_perdidas_exporta_las_dos_tablas(admin_client, db_octubre):
+    analisis, prestaciones = perdidas(filas(*OCT))
+    _, a = _filas_xlsx(admin_client, "perdidas")
+    _, p = _filas_xlsx(admin_client, "perdidas", tabla="prestaciones")
+    assert len(a) == 1 + len(analisis) and a[0][0] == "Código" and "Cantidad" in a[0]
+    assert len(p) == 1 + len(prestaciones) and "Factura" in p[0] and "Ganancia" in p[0]
+    assert all(r[p[0].index("Ganancia")] < 0 for r in p[1:])
+    html = admin_client.get(reverse("metricas:perdidas"), {"mes": "2026-10"}).content.decode()
+    assert "tabla=analisis" in html and "tabla=prestaciones" in html
+
+
+def test_matriz_marca_aproximados(admin_client, db_octubre):
+    html = admin_client.get(reverse("metricas:matriz"), {"mes": "2026-10"}).content.decode()
+    assert "≈ -$ 14.114,00" in html  # 0005 PAMI: costo del nomenclador más antiguo
+    assert "solo las celdas con costo" in html
+
+
+def _fac(os_, numero, total, renglones, periodo=date(2026, 10, 1)):
+    f = Factura.objects.create(
+        numero=numero, profesional_codigo="P", profesional_nombre="X", obra_social=os_, periodo=periodo, total=D(total),
+        a_cargo_afiliado=0, a_cargo_mutual=D(total), fecha_recepcion=periodo)
+    for i, imp in enumerate(renglones, 1):
+        Prestacion.objects.create(factura=f, renglon=i, fecha=periodo, orden=str(i), afiliado="1", codigo="0005",
+                                  descripcion="X", importe=D(imp))
+    return f
+
+
+def test_control_no_compensa_errores_entre_facturas(os_prueba):
+    _fac(os_prueba, "1", "100", ["110"])  # +10
+    _fac(os_prueba, "2", "100", ["90"])  # -10
+    [o] = por_obra_social(filas(*OCT), OCT)
+    assert o.control == D("20") and o.facturas_con_diferencia == "1, 2"
+
+
+def test_control_atrapa_factura_sin_renglones(os_prueba):
+    _fac(os_prueba, "1", "100", ["100"])
+    _fac(os_prueba, "2", "50", [])
+    fs = filas(*OCT)
+    [o] = por_obra_social(fs, OCT)
+    assert o.control == D("50") and o.facturas_con_diferencia == "2"
+    assert por_obra_social(fs)[0].control == 0  # sin período no se conocen las facturas vacías
+
+
+def test_control_cero_cuando_cierra(os_prueba):
+    _fac(os_prueba, "1", "100", ["60", "40"])
+    [o] = por_obra_social(filas(*OCT), OCT)
+    assert o.control == 0 and o.facturas_con_diferencia == ""
 
 
 def test_respuesta_xlsx_sanea_nombre():

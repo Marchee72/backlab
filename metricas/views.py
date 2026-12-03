@@ -44,13 +44,13 @@ def _pantalla(request, nombre, titulo, plantilla, ctx_fn, tabla_fn, filtros=()):
         return render(request, "metricas/vacio.html", {"titulo": titulo})
     desde, hasta = periodo
     qs = g.copy()
-    for k in ("mes", "formato", "desde", "hasta"):
+    for k in ("mes", "formato", "desde", "hasta", "tabla"):
         qs.pop(k, None)
     qs_periodo = f"desde={desde:%Y-%m}&hasta={hasta:%Y-%m}"
     ctx = ctx_fn(desde, hasta)
     if g.get("formato") == "xlsx":
         enc, filas = tabla_fn(ctx)
-        return respuesta_xlsx(f"{nombre}_{desde:%Y-%m}_{hasta:%Y-%m}", enc, filas)
+        return respuesta_xlsx(f"{nombre}{'_' + g['tabla'] if g.get('tabla') else ''}_{desde:%Y-%m}_{hasta:%Y-%m}", enc, filas)
     qs_filtros = qs.urlencode()
     return render(request, plantilla, {
         **ctx, "titulo": titulo, "pagina": nombre, "desde": f"{desde:%Y-%m}", "hasta": f"{hasta:%Y-%m}",
@@ -90,17 +90,23 @@ def obra_social(request):
     def tabla(x):
         return (["Obra social", "Facturas", "Prestaciones", "Con costo", "Total facturado", "Facturado con costo", "Costo",
                  "Ganancia", "Margen %", "Prestaciones con pérdida", "Pérdida $", "Facturado sin costo",
-                 "Control (renglones − total)"],
+                 "Control (renglones − total)", "Facturas con diferencia"],
                 [[o.grupo, o.facturas, o.prestaciones, o.con_costo, o.total_facturado, o.facturado_con_costo, o.costo,
-                  o.ganancia, _pct(o.margen), o.con_perdida, o.perdida, o.facturado_sin_costo, o.control] for o in x["filas"]])
+                  o.ganancia, _pct(o.margen), o.con_perdida, o.perdida, o.facturado_sin_costo, o.control, o.facturas_con_diferencia] for o in x["filas"]])
     return _pantalla(request, "obra_social", "Margen por obra social", "metricas/obra_social.html",
-                     lambda d, h: {"filas": c.por_obra_social(c.filas(d, h))}, tabla)
+                     lambda d, h: {"filas": c.por_obra_social(c.filas(d, h), (d, h))}, tabla)
 
 
 def matriz(request):
     def ctx(d, h):
-        grupos, filas = c.matriz(c.filas(d, h))
-        return {"grupos": grupos, "filas": filas}
+        fs = c.filas(d, h)
+        grupos, filas = c.matriz(fs)
+        aprox = c.celdas_aproximadas(fs)
+        # cada celda: (valor, aproximada); el total es aproximado si lo es alguna celda de la fila
+        filas_t = [(cod, desc, [(v, (cod, g) in aprox) for v, g in zip(vals, grupos)], (t, any((cod, g) in aprox for g in grupos)))
+                   for cod, desc, vals, t in filas]
+        return {"grupos": grupos, "filas": filas, "filas_t": filas_t,
+                "hay_sin_costo": any(v is None for _, _, vals, _ in filas for v in vals)}
 
     def tabla(x):
         return (["Código", "Descripción", *x["grupos"], "Total"], [[a, b, *v, t] for a, b, v, t in x["filas"]])
@@ -108,11 +114,17 @@ def matriz(request):
 
 
 def perdidas(request):
+    g = request.GET
+
     def ctx(d, h):
         a, p = c.perdidas(c.filas(d, h))
         return {"analisis": a, "prestaciones": p}
 
     def tabla(x):
+        if g.get("tabla") == "prestaciones":
+            return (["Factura", "Obra social", "Fecha", "Código", "Descripción", "Facturado", "Costo", "Ganancia", "Margen %"],
+                    [[f.factura, f.grupo_os, f.fecha, f.codigo, f.descripcion, f.facturado, f.costo, f.ganancia, _pct(f.margen)]
+                     for f in x["prestaciones"]])
         return (["Código", "Descripción", "Cantidad", "Facturado total", "Costo total", "Ganancia total", "Margen %"],
                 [[a.codigo, a.descripcion, a.cantidad, a.facturado_total, a.costo_total, a.ganancia_total, _pct(a.margen)]
                  for a in x["analisis"]])

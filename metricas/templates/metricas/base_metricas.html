@@ -18,7 +18,7 @@
   <label>Hasta <input type="month" name="hasta" value="{{ hasta }}"></label>
   {% block filtros %}{% endblock %}
   <button class="boton" type="submit">Filtrar</button>
-  <a href="?{{ qs_export }}">Exportar a Excel</a>
+  {% block exportar %}<a href="?{{ qs_export }}">Exportar a Excel</a>{% endblock %}
 </form>
 {% block tabla %}{% endblock %}
 {% endblock %}

@@ -34,7 +34,7 @@ pytestmark = pytest.mark.lento
 
 
 def test_facturado_por_os_igual_a_facturas(db_octubre):
-    fs = por_obra_social(filas(*OCT))
+    fs = por_obra_social(filas(*OCT), OCT)
     assert {f.grupo: f.total_facturado for f in fs}["PAMI"] == D("3548350.00")
     assert len(fs) == 8 and all(f.control == 0 for f in fs)
     assert sum(f.total_facturado for f in fs) == sum(f.total for f in Factura.objects.all())
@@ -78,7 +78,7 @@ def test_filas_pocas_consultas(db_octubre, django_assert_max_num_queries):
         fs = filas(*OCT)
     assert len(fs) > 900
     with django_assert_max_num_queries(10):
-        por_analisis(fs), por_obra_social(fs), matriz(fs), perdidas(fs)
+        por_analisis(fs), por_obra_social(fs, OCT), matriz(fs), perdidas(fs)
 
 
 def test_matriz_y_perdidas(db_octubre):
@@ -125,7 +125,7 @@ def test_pantallas_y_xlsx(admin_client, db_octubre):
     PacientePresentado.objects.create(presentacion=pres, obra_social=ObraSocial.objects.get(grupo="PAMI"), nombre="SECRETO", atendio="YACO")
     fs = filas(*OCT)
     esperado = {
-        "resumen": 13, "analisis": len(por_analisis(fs)), "obra_social": len(por_obra_social(fs)),
+        "resumen": 13, "analisis": len(por_analisis(fs)), "obra_social": len(por_obra_social(fs, OCT)),
         "matriz": len(matriz(fs)[1]), "perdidas": len(perdidas(fs)[0]), "prestaciones": len(fs), "atendio": 1}
     for nombre, n in esperado.items():
         assert admin_client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10"}).status_code == 200, nombre
@@ -178,7 +178,24 @@ def test_control_atrapa_factura_sin_renglones(os_prueba):
     fs = filas(*OCT)
     [o] = por_obra_social(fs, OCT)
     assert o.control == D("50") and o.facturas_con_diferencia == "2"
-    assert por_obra_social(fs)[0].control == 0  # sin período no se conocen las facturas vacías
+
+
+def test_por_obra_social_exige_periodo(os_prueba):
+    with pytest.raises(TypeError):
+        por_obra_social(filas(*OCT))
+
+
+def test_xlsx_numeros_y_fechas(admin_client, db_octubre):
+    esperadas = [f for f in filas(*OCT) if f.grupo_os == "PAMI" and f.codigo == "0005"]
+    assert esperadas
+    _, datos = _filas_xlsx(admin_client, "prestaciones", grupo="PAMI", codigo="0005")
+    assert datos[0][:6] == ["Factura", "Obra social", "Fecha", "Código", "Descripción", "Facturado"]
+    assert len(datos) == 1 + len(esperadas)
+    assert all(r[1] == "PAMI" and r[3] == "0005" for r in datos[1:])
+    x = admin_client.get(reverse("metricas:prestaciones"), {"mes": "2026-10", "formato": "xlsx", "grupo": "PAMI", "codigo": "0005"})
+    fila = load_workbook(io.BytesIO(x.content)).active[2]
+    assert isinstance(fila[5].value, (int, float)) and fila[5].number_format == "#,##0.00"
+    assert isinstance(fila[2].value, date)  # datetime es subclase de date: openpyxl devuelve datetime
 
 
 def test_control_cero_cuando_cierra(os_prueba):

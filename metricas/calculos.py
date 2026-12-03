@@ -157,14 +157,12 @@ class FilaOS:
     facturas_con_diferencia: str = ""  # números de las facturas cuyo control no da cero
 
 
-def por_obra_social(fs, periodo: tuple[date, date] | None = None) -> list[FilaOS]:
-    """`periodo` = (desde, hasta): suma las facturas del período sin renglones (su diferencia es su total)."""
+def por_obra_social(fs, periodo: tuple[date, date]) -> list[FilaOS]:
+    """`periodo` = (desde, hasta), obligatorio: suma las facturas del período sin renglones (su diferencia es su total)."""
     grupos = defaultdict(list)
     for f in fs:
         grupos[f.grupo_os].append(f)
-    cond = Q(pk__in={f.factura_id for f in fs})
-    if periodo:
-        cond |= Q(periodo__gte=periodo[0], periodo__lte=periodo[1], historica=False)
+    cond = Q(pk__in={f.factura_id for f in fs}) | Q(periodo__gte=periodo[0], periodo__lte=periodo[1], historica=False)
     facturas = list(Factura.objects.filter(cond).select_related("obra_social"))
     por_grupo = defaultdict(list)
     for fac in facturas:

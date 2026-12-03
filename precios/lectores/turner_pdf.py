@@ -54,14 +54,17 @@ def leer_turner_pdf(contenido: bytes) -> tuple[date, list[FilaTurner], list[str]
     fecha, filas, sueltos = None, [], []
     try:
         with pdfplumber.open(io.BytesIO(contenido)) as pdf:
-            for pagina in pdf.pages:
+            for numero, pagina in enumerate(pdf.pages, 1):
                 palabras = [dict(w, text=w['text'].replace('\xad', '-')) for w in pagina.extract_words()]
                 titulos = {w['text']: w for w in palabras if w['top'] < 60}
                 if fecha is None and (m := FECHA.search(' '.join(w['text'] for w in palabras if w['top'] < 60))):
                     d, mes, a = map(int, m.groups())
                     fecha = date(a, mes, d)
                 if not all(k in titulos for k in ('ANALISIS', 'CODIGO', 'PRECIO', 'PROCESO', 'DEM', 'CONDICION', 'NBU')):
-                    continue  # página sin tabla
+                    n = len(_renglones([w for w in palabras if w['top'] > 60 and w['top'] < pagina.height - 40]))
+                    if n:  # una página con texto y sin títulos no se descarta en silencio
+                        sueltos.append(f'Página {numero}: sin encabezado de tabla, {n} renglones no leídos')
+                    continue
                 cortes = _cortes(titulos)
                 base = titulos['DEM']['bottom'] + 12  # debajo del título de dos renglones (DEM / DIA)
                 for renglon in _renglones([w for w in palabras if base < w['top'] < pagina.height - 40]):  # el pie (Nota, direcciones, página) no es dato
@@ -70,7 +73,8 @@ def leer_turner_pdf(contenido: bytes) -> tuple[date, list[FilaTurner], list[str]
                         celdas[sum(w['x0'] >= c for c in cortes)].append(w['text'])
                     c = dict(zip(COLUMNAS, (' '.join(x) for x in celdas)))
                     try:
-                        if not c['codigo'] or ' ' in c['codigo'] or not c['analisis']:
+                        if (not c['codigo'] or ' ' in c['codigo'] or len(c['codigo']) > 30 or not c['analisis']
+                                or not (c['nbu'] == '' or re.fullmatch(r'\d{6}', c['nbu']))):
                             raise ValueError
                         precio = _numero(c['precio'])
                     except (ValueError, InvalidOperation):

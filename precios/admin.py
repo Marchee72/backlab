@@ -47,7 +47,7 @@ class ExcepcionUBAdmin(SimpleHistoryAdmin):
 
 @admin.register(RelacionTurner)
 class RelacionTurnerAdmin(SimpleHistoryAdmin):
-    list_display = ('codigo_factura', 'codigo_turner', 'costo_estimado', 'nota')
+    list_display = ('codigo_factura', 'codigo_turner', 'componentes', 'costo_estimado', 'nota')
     search_fields = ('codigo_factura', 'codigo_turner')
 
 

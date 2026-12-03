@@ -76,5 +76,6 @@ class Command(BaseCommand):
         fecha = leido[0]
         with transaction.atomic():
             # un nomenclador de esa fecha que ya existe no se toca; la relación 8298 solo se crea si falta
-            n = NomencladorTurner.objects.filter(fecha=fecha).first() or crear_nomenclador(contenido, leido=leido)[0]
-            crear_relacion_perfil_lipidico(n)
+            if not NomencladorTurner.objects.filter(fecha=fecha).exists():
+                crear_nomenclador(contenido, leido=leido)
+            crear_relacion_perfil_lipidico()

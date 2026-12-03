@@ -42,7 +42,9 @@ def test_lee_nomenclador_contra_excel(leido):
     unicos = {c: nbu for c, nbu in excel}
     por_unico = sum(1 for c, nbu in unicos.items() if c in por_codigo and (por_codigo[c].nbu or "") == (nbu or ""))
     assert por_unico >= 1050
-    assert isinstance(no_reconocidas, list)
+    assert any("HCVLIA" in r and "Consultar" in r for r in no_reconocidas)  # precio "Consultar": se muestra, no se carga
+    assert any("PRP" in r and "Consultar" in r for r in no_reconocidas)
+    assert not any(r.startswith(("Nota:", "Balcarce")) for r in no_reconocidas)  # el pie no es dato
 
 
 def test_precio_conocido(leido):
@@ -61,6 +63,64 @@ def test_pdf_ilegible_se_rechaza():
 def test_pdf_de_otro_tipo_se_rechaza():
     with pytest.raises(ArchivoInvalido):
         leer_turner_pdf(leer_asset("recibos/RECIBOS301126-160.pdf"))
+
+
+class _Pagina:
+    def __init__(self, palabras, height=595):
+        self._p, self.height = palabras, height
+
+    def extract_words(self):
+        return self._p
+
+
+class _Pdf:
+    def __init__(self, paginas):
+        self.pages = paginas
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def _w(texto, x0, x1, top):
+    return {"text": texto, "x0": x0, "x1": x1, "top": top, "bottom": top + 7}
+
+
+ENCABEZADO = [_w("Fecha", 765, 788, 41), _w("3/12/2026", 790, 825, 41), _w("DEM", 477, 488, 51), _w("NBU", 804, 815, 51),
+              _w("ANALISIS", 109, 136, 52), _w("CODIGO", 232, 256, 52), _w("PRECIO", 276, 299, 52),
+              _w("PROCESO", 431, 460, 52), _w("CONDICION", 748, 783, 52)]
+
+
+def fila(analisis, codigo, precio, nbu, top):
+    w = [_w(analisis, 28, 90, top), _w(codigo, 218, 240, top), _w(precio, 282, 302, top)]
+    return w + ([_w(nbu, 793, 817, top)] if nbu else [])
+
+
+def _leer_sintetico(monkeypatch, *paginas):
+    import precios.lectores.turner_pdf as m
+    monkeypatch.setattr(m.pdfplumber, "open", lambda f: _Pdf([_Pagina(p) for p in paginas]))
+    return leer_turner_pdf(b"x")
+
+
+def test_pagina_con_texto_y_sin_encabezado_se_informa(monkeypatch):
+    p2 = [_w("Algo", 28, 50, 75), _w("mas", 28, 50, 85), _w("texto", 28, 50, 90)]
+    _, filas, sueltos = _leer_sintetico(monkeypatch, ENCABEZADO + fila("Uno", "UNO", "100", "660001", 75), p2)
+    assert [f.codigo for f in filas] == ["UNO"]
+    assert "Página 2: sin encabezado de tabla, 3 renglones no leídos" in sueltos
+
+
+def test_pagina_vacia_sin_encabezado_no_molesta(monkeypatch):
+    _, _, sueltos = _leer_sintetico(monkeypatch, ENCABEZADO + fila("Uno", "UNO", "100", "660001", 75), [])
+    assert sueltos == []
+
+
+@pytest.mark.parametrize("codigo,nbu", [("X" * 31, "660001"), ("UNO", "66001"), ("UNO", "6600011"), ("UNO", "66000A")])
+def test_codigo_o_nbu_invalidos_no_se_cargan(monkeypatch, codigo, nbu):
+    _, filas, sueltos = _leer_sintetico(
+        monkeypatch, ENCABEZADO + fila("Uno", "DOS", "100", "660001", 75) + fila("Malo", codigo, "100", nbu, 85))
+    assert [f.codigo for f in filas] == ["DOS"] and len(sueltos) == 1
 
 
 def test_costo_por_nbu(db):
@@ -100,25 +160,58 @@ def test_sin_ningun_nomenclador_es_sin_costo(db):
 
 def test_perfil_lipidico_inicial(db):
     r = RelacionTurner.objects.get(codigo_factura="8298")
-    suma = sum(ItemTurner.objects.get(nomenclador__fecha=FECHA, codigo=c).precio for c in ("C", "HDL", "LDL", "TGL"))
-    assert r.costo_estimado == suma == Decimal("739") + 1017 + 1167 + 1029
+    assert r.componentes == "C,HDL,LDL,TGL" and r.costo_estimado is None
     assert r.nota == "estimado: suma de componentes"
-    assert costo_turner("8298", date(2026, 12, 10)).tipo == "ESTIMADO"
+    assert costo_turner("8298", date(2026, 12, 10)) == Costo(Decimal("739") + 1017 + 1167 + 1029, "ESTIMADO", "", False)
 
 
-def test_datos_iniciales_no_pisa_lo_editado(db):
+def nomenclador_con(fecha, precios):
+    n = NomencladorTurner.objects.create(fecha=fecha)
+    for i, (codigo, precio) in enumerate(precios.items(), 1):
+        ItemTurner.objects.create(nomenclador=n, codigo=codigo, analisis=codigo, precio=Decimal(precio), orden=i)
+    return n
+
+
+def test_estimado_sigue_al_nomenclador_vigente(db):
+    nomenclador_con(date(2027, 1, 10), {"C": 1, "HDL": 2, "LDL": 3, "TGL": 4})
+    assert costo_turner("8298", date(2027, 1, 9)).importe == Decimal("3952")
+    assert costo_turner("8298", date(2027, 1, 10)).importe == Decimal("10")
+
+
+def test_estimado_con_componente_ausente_es_none(db):
+    nomenclador_con(date(2027, 1, 10), {"C": 1, "HDL": 2, "LDL": 3})
+    assert costo_turner("8298", date(2027, 1, 10)) == Costo(None, "ESTIMADO", "", False)
+
+
+def test_costo_estimado_manual_pisa_los_componentes(db):
+    RelacionTurner.objects.filter(codigo_factura="8298").update(costo_estimado=Decimal("5"))
+    assert costo_turner("8298", date(2026, 12, 10)) == Costo(Decimal("5"), "ESTIMADO", "", False)
+
+
+def test_manual_con_codigo_ausente_del_nomenclador(db):
+    RelacionTurner.objects.create(codigo_factura="0005", codigo_turner="NOEXISTE")
+    assert costo_turner("0005", date(2026, 12, 10)) == Costo(None, "MANUAL", "NOEXISTE", False)
+
+
+@pytest.mark.parametrize("codigo", ["5", "00005", "abcd", "", "0 05"])
+def test_codigo_factura_invalido(db, codigo):
+    with pytest.raises(ValueError):
+        costo_turner(codigo, date(2026, 12, 10))
+
+
+def test_datos_iniciales_no_pisa_lo_editado(db, lectura_cacheada):
     p = ItemTurner.objects.filter(nomenclador__fecha=FECHA).first()
-    RelacionTurner.objects.filter(codigo_factura="8298").update(costo_estimado=Decimal("1"), nota="editada")
+    RelacionTurner.objects.filter(codigo_factura="8298").update(componentes="C", nota="editada")
     p.precio = Decimal("1")
     p.save()
     call_command("cargar_datos_iniciales")
     r = RelacionTurner.objects.get(codigo_factura="8298")
-    assert (r.costo_estimado, r.nota) == (Decimal("1"), "editada")
+    assert (r.componentes, r.nota) == ("C", "editada")
     assert ItemTurner.objects.get(pk=p.pk).precio == Decimal("1")
     assert NomencladorTurner.objects.filter(fecha=FECHA).count() == 1
 
 
-def test_relacion_perfil_lipidico_se_recrea_si_falta(db):
+def test_relacion_perfil_lipidico_se_recrea_si_falta(db, lectura_cacheada):
     RelacionTurner.objects.filter(codigo_factura="8298").delete()
     call_command("cargar_datos_iniciales")
     assert RelacionTurner.objects.filter(codigo_factura="8298").count() == 1
@@ -127,7 +220,18 @@ def test_relacion_perfil_lipidico_se_recrea_si_falta(db):
 # --- vista ---------------------------------------------------------------
 
 @pytest.fixture
-def cliente(client, django_user_model):
+def lectura_cacheada(monkeypatch, leido):
+    """Las vistas leen el PDF real una sola vez por módulo; un contenido distinto va al lector de verdad."""
+    import precios.management.commands.cargar_datos_iniciales as cmd
+    import precios.turner as t
+    real, bytes_reales = t.leer_turner_pdf, leer_asset(PDF)
+    falso = lambda contenido: leido if contenido == bytes_reales else real(contenido)
+    monkeypatch.setattr(t, "leer_turner_pdf", falso)
+    monkeypatch.setattr(cmd, "leer_turner_pdf", falso)
+
+
+@pytest.fixture
+def cliente(client, django_user_model, lectura_cacheada):
     client.force_login(django_user_model.objects.create_user("yaco", password="x"))
     return client
 

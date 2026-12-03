@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -23,9 +24,11 @@ class Costo:
 
 def costo_turner(codigo_factura: str, fecha: date) -> Costo:
     """Costo de derivar el código de factura (4 dígitos, ej. "0005") con el nomenclador vigente a `fecha`."""
+    if not re.fullmatch(r'\d{4}', codigo_factura):
+        raise ValueError(f'código de factura inválido: {codigo_factura!r} (se esperan 4 dígitos)')
     relacion = RelacionTurner.objects.filter(codigo_factura=codigo_factura).first()
-    if relacion and relacion.costo_estimado is not None and not relacion.codigo_turner:
-        return Costo(relacion.costo_estimado, 'ESTIMADO', '', False)
+    if relacion and not relacion.codigo_turner and relacion.costo_estimado is not None:
+        return Costo(relacion.costo_estimado, 'ESTIMADO', '', False)  # importe cargado a mano
     n = NomencladorTurner.objects.filter(fecha__lte=fecha).first()  # orden por defecto: el más nuevo
     aproximado = n is None
     if n is None:  # fecha anterior al primer nomenclador: se usa el más antiguo, marcado como aproximado
@@ -36,6 +39,11 @@ def costo_turner(codigo_factura: str, fecha: date) -> Costo:
     if relacion and relacion.codigo_turner:
         item = items.filter(codigo=relacion.codigo_turner).first()
         return Costo(item.precio if item else None, 'MANUAL', relacion.codigo_turner, aproximado)
+    if relacion and relacion.componentes:
+        codigos = [c.strip() for c in relacion.componentes.split(',') if c.strip()]
+        precios = {i.codigo: i.precio for i in items.filter(codigo__in=codigos).reverse()}  # con repetidos, el primero
+        faltan = any(c not in precios for c in codigos)  # no se suma un conjunto parcial
+        return Costo(None if faltan else sum(precios[c] for c in codigos), 'ESTIMADO', '', aproximado)
     item = items.filter(nbu='66' + codigo_factura).first()
     if item:
         return Costo(item.precio, 'NBU', item.codigo, aproximado)
@@ -83,11 +91,8 @@ def cargar_turner(contenido: bytes, archivo: ArchivoSubido | None = None, leido=
     return n, creado
 
 
-def crear_relacion_perfil_lipidico(nomenclador: NomencladorTurner) -> bool:
-    """8298 (perfil lipídico) = suma de sus cuatro componentes. Solo si falta: no pisa lo que edite el laboratorio."""
-    precios = {i.codigo: i.precio for i in nomenclador.items.filter(codigo__in=PERFIL_LIPIDICO).order_by('-orden')}
-    if len(precios) < len(PERFIL_LIPIDICO):
-        return False
+def crear_relacion_perfil_lipidico() -> bool:
+    """8298 (perfil lipídico) = suma de sus cuatro componentes en el nomenclador vigente. Solo si falta."""
     _, creada = RelacionTurner.objects.get_or_create(codigo_factura='8298', defaults={
-        'costo_estimado': sum(precios.values()), 'nota': 'estimado: suma de componentes'})
+        'componentes': ','.join(PERFIL_LIPIDICO), 'nota': 'estimado: suma de componentes'})
     return creada

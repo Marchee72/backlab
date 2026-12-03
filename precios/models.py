@@ -133,7 +133,8 @@ class RelacionTurner(models.Model):
 
     codigo_factura = models.CharField(max_length=4, unique=True)
     codigo_turner = models.CharField(max_length=30, blank=True)
-    costo_estimado = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    costo_estimado = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)  # pisa a `componentes`
+    componentes = models.CharField(max_length=255, blank=True, help_text='códigos Turner separados por comas; el costo es la suma de sus precios')
     nota = models.CharField(max_length=255, blank=True)
     history = HistoricalRecords()
 

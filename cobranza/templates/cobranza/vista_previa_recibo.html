@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Vista previa de recibos{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Vista previa</h1>
+<p class="nota">Todavía no se guardó nada. Revisá cada recibo y confirmá.</p>
+{% for e in errores %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+{% if items %}
+<form method="post" action="{% url 'cobranza:confirmar_recibo' %}">{% csrf_token %}
+{% for it in items %}
+  <input type="hidden" name="archivo" value="{{ it.archivo.id }}">
+  {% if it.invalido %}
+  <section class="tarjeta"><h2>{{ it.archivo.nombre }}</h2><p class="error">{{ it.invalido }}</p></section>
+  {% else %}
+  {% for vp in it.previas %}{% with l=vp.leido %}
+  <section class="tarjeta">
+    <h2>Recibo del {{ l.fecha|date:"d/m/Y" }} · {{ l.profesional_nombre }}</h2>
+    <p class="nota">{{ l.renglones|length }} renglones · retenciones {{ l.total_retenciones|pesos }} · subtotal {{ l.subtotal|pesos }}</p>
+    <p class="cifra-media">{{ l.neto|pesos }}</p>
+    <div class="tabla-scroll">
+      <table>
+        <thead><tr><th>Remito</th><th>Concepto</th><th class="derecha">Liquidado</th><th>Factura</th></tr></thead>
+        <tbody>
+        {% for r, f in vp.renglones %}
+          <tr><td>{{ r.remito }}</td><td>{{ r.concepto }}</td><td class="derecha">{{ r.liquidado|pesos }}</td>
+              <td>{% if f %}<span class="cobrado">Factura {{ f.numero }}</span>{% else %}<span class="error">No encontrada</span>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if vp.controles %}<ul class="lista-sobria">{% for c in vp.controles %}<li class="error">{{ c }}</li>{% endfor %}</ul>{% else %}<p class="cobrado">Deducciones y neto cierran.</p>{% endif %}
+    {% if vp.existente %}
+      <p class="aviso">Este recibo ya existe.</p>
+      <label><input type="checkbox" name="reemplazar_{{ it.archivo.id }}" value="1"> Reemplazar (conserva estados de las diferencias)</label>
+    {% endif %}
+  </section>
+  {% endwith %}{% endfor %}
+  {% endif %}
+{% endfor %}
+  <div class="acciones">
+    <button class="boton" type="submit">Confirmar</button>
+    <a href="{% url 'cobranza:subir_recibo' %}">Cancelar</a>
+  </div>
+</form>
+{% else %}
+<p class="nota">No hay archivos para mostrar. <a href="{% url 'cobranza:subir_recibo' %}">Subir recibos</a></p>
+{% endif %}
+{% endblock %}

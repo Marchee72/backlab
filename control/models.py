@@ -18,7 +18,8 @@ class Diferencia(models.Model):
     fecha_limite_reclamo = models.DateField(null=True, blank=True)
     factura = models.ForeignKey("cobranza.Factura", null=True, blank=True, on_delete=models.CASCADE, related_name="diferencias")
     prestacion = models.ForeignKey("cobranza.Prestacion", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    # Task 10 agrega recibo; Tasks 14 y 15 agregan paciente y derivacion (con su migración).
+    recibo = models.ForeignKey("cobranza.Recibo", null=True, blank=True, on_delete=models.CASCADE, related_name="diferencias")
+    # Tasks 14 y 15 agregan paciente y derivacion (con su migración).
 
     class Meta:
         verbose_name_plural = "diferencias"

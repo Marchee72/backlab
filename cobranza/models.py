@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -45,3 +46,48 @@ class Prestacion(models.Model):
     @property
     def codigo_nbu(self) -> str:
         return "66" + self.codigo
+
+
+class Recibo(models.Model):
+    numero = models.CharField(max_length=20)
+    fecha = models.DateField()
+    profesional_codigo = models.CharField(max_length=10)
+    profesional_nombre = models.CharField(max_length=120)
+    subtotal = models.DecimalField(max_digits=14, decimal_places=2)
+    total_retenciones = models.DecimalField(max_digits=14, decimal_places=2)
+    neto = models.DecimalField(max_digits=14, decimal_places=2)
+    archivo = models.ForeignKey("core.ArchivoSubido", null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["fecha", "profesional_codigo"], name="recibo_unico")]
+        ordering = ["-fecha"]
+
+    def __str__(self):
+        return f"Recibo {self.numero}"
+
+
+class DeduccionRecibo(models.Model):
+    recibo = models.ForeignKey(Recibo, on_delete=models.CASCADE, related_name="deducciones")
+    concepto = models.CharField(max_length=80)
+    porcentaje = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    importe = models.DecimalField(max_digits=14, decimal_places=2)
+
+
+class Movimiento(models.Model):
+    TIPOS = [(t, t) for t in "PAGO REAJUSTE DEBITO AJUSTE".split()]
+
+    factura = models.ForeignKey(Factura, null=True, blank=True, on_delete=models.SET_NULL, related_name="movimientos")
+    remito = models.CharField(max_length=20)
+    profesional_codigo = models.CharField(max_length=10)
+    os_codigo = models.CharField(max_length=10, blank=True)
+    tipo = models.CharField(max_length=10, choices=TIPOS, default="PAGO")
+    fecha = models.DateField()
+    importe = models.DecimalField(max_digits=14, decimal_places=2)
+    porcentaje = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    concepto = models.CharField(max_length=80, blank=True)
+    recibo = models.ForeignKey(Recibo, null=True, blank=True, on_delete=models.CASCADE, related_name="movimientos")
+    nota = models.TextField(blank=True)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        ordering = ["fecha", "id"]

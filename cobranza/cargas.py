@@ -7,7 +7,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from cobranza.lectores.factura_txt import FacturaLeida, leer_factura_txt
-from cobranza.models import Factura, Prestacion
+from cobranza.lectores.recibo_pdf import ReciboLeido, leer_recibos_pdf
+from cobranza.models import DeduccionRecibo, Factura, Movimiento, Prestacion, Recibo
 from control.models import Diferencia
 from control.registro import cerrar_obsoletas, registrar
 from core.templatetags.formatos import pesos
@@ -107,6 +108,7 @@ def cargar_factura(archivo, reemplazar: bool = False) -> Factura:
                    codigo=r.codigo, descripcion=r.descripcion, importe=r.importe)
         for i, r in enumerate(leida.renglones, 1))
     recalcular_factura(factura)
+    vincular_movimientos_pendientes(factura)
     return factura
 
 
@@ -203,3 +205,125 @@ def marcar_error_ctb(diferencia: Diferencia, nota: str) -> None:
         diferencia.estado = "PENDIENTE"
     diferencia.nota = f"Error del CTB: {nota.strip()}"
     diferencia.save(update_fields=["estado", "nota"])
+
+
+# ---------------------------------------------------------------- recibos
+
+class ReciboExistente(Exception):
+    """Ya hay un recibo de esa fecha y profesional; falta confirmar el reemplazo."""
+
+
+@dataclass
+class VistaPreviaRecibo:
+    leido: ReciboLeido
+    existente: Recibo | None
+    renglones: list  # [(RenglonRecibo, Factura | None)]
+    controles: list[str]
+
+
+def _problemas_recibo(subtotal, total_retenciones, neto, deducciones):
+    """[(tag, indice, tipo, descripcion, monto)] de deducciones y neto; sirve a lo leído y a lo guardado."""
+    tol = settings.BACKLAB_TOLERANCIA
+    problemas = []
+    for i, d in enumerate(deducciones):
+        if d.porcentaje is None:
+            continue
+        esperado = (subtotal * d.porcentaje / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if abs(d.importe - esperado) > tol:
+            problemas.append(("DED", i, "DEDUCCION",
+                              f"{d.concepto}: descontaron {pesos(d.importe)}, el {d.porcentaje}% del subtotal es {pesos(esperado)}",
+                              d.importe - esperado))
+    suma = sum((d.importe for d in deducciones), Decimal("0"))
+    if abs(subtotal - total_retenciones - neto) > tol or abs(suma - total_retenciones) > tol:
+        problemas.append(("NETO", None, "DEDUCCION",
+                          f"El neto ({pesos(neto)}) no cierra: subtotal {pesos(subtotal)}, retenciones {pesos(total_retenciones)}, "
+                          f"suma de deducciones {pesos(suma)}", subtotal - total_retenciones - neto))
+    return problemas
+
+
+def _tipo_movimiento(concepto: str) -> str:
+    return "REAJUSTE" if "REAJ" in concepto.upper() else "PAGO"
+
+
+def vista_previa_recibos(contenido: bytes) -> list[VistaPreviaRecibo]:
+    previas = []
+    for r in leer_recibos_pdf(contenido):
+        facturas = {f.numero: f for f in Factura.objects.filter(
+            profesional_codigo=r.profesional_codigo, numero__in={x.remito for x in r.renglones})}
+        previas.append(VistaPreviaRecibo(
+            r, Recibo.objects.filter(fecha=r.fecha, profesional_codigo=r.profesional_codigo).first(),
+            [(x, facturas.get(x.remito)) for x in r.renglones],
+            [p[3] for p in _problemas_recibo(r.subtotal, r.total_retenciones, r.neto, r.deducciones)]))
+    return previas
+
+
+@transaction.atomic
+def cargar_recibos(archivo, reemplazar: bool = False) -> list[Recibo]:
+    leidos = leer_recibos_pdf(bytes(archivo.contenido))  # ArchivoInvalido: no se toca nada
+    recibos = []
+    for r in leidos:
+        existente = Recibo.objects.filter(fecha=r.fecha, profesional_codigo=r.profesional_codigo).first()
+        if existente and not reemplazar:
+            raise ReciboExistente(f"El recibo del {r.fecha:%d/%m/%Y} ya existe.")
+        campos = dict(numero=r.numero, profesional_nombre=r.profesional_nombre, subtotal=r.subtotal,
+                      total_retenciones=r.total_retenciones, neto=r.neto, archivo=archivo)
+        if existente:
+            for k, v in campos.items():
+                setattr(existente, k, v)
+            existente.save()
+            existente.deducciones.all().delete()
+            existente.movimientos.all().delete()
+            recibo = existente
+        else:
+            recibo = Recibo.objects.create(fecha=r.fecha, profesional_codigo=r.profesional_codigo, **campos)
+        DeduccionRecibo.objects.bulk_create(
+            DeduccionRecibo(recibo=recibo, concepto=d.concepto, porcentaje=d.porcentaje, importe=d.importe)
+            for d in r.deducciones)
+        facturas = {f.numero: f for f in Factura.objects.filter(
+            profesional_codigo=r.profesional_codigo, numero__in={x.remito for x in r.renglones})}
+        Movimiento.objects.bulk_create(
+            Movimiento(factura=facturas.get(x.remito), remito=x.remito, profesional_codigo=r.profesional_codigo,
+                       os_codigo=x.os_codigo, tipo=_tipo_movimiento(x.concepto), fecha=r.fecha, importe=x.liquidado,
+                       porcentaje=x.porcentaje, concepto=x.concepto, recibo=recibo)
+            for x in r.renglones)
+        controlar_recibo(recibo)
+        recibos.append(recibo)
+    return recibos
+
+
+def controlar_recibo(recibo: Recibo) -> None:
+    """PCT, REMITO, DED y NETO del recibo. Las claves usan el id del recibo y el renglón, no el del movimiento,
+    para que los estados sobrevivan a un reemplazo (que recrea los movimientos)."""
+    vigentes = set()
+
+    def reg(clave, tipo, descripcion, monto, **refs):
+        vigentes.add(clave)
+        registrar(clave, tipo, descripcion, monto, recibo=recibo, **refs)
+
+    for i, m in enumerate(recibo.movimientos.select_related("factura").order_by("id")):
+        f = m.factura
+        if f is None:
+            reg(f"REMITO:{recibo.id}:{i}:", "REMITO_SIN_FACTURA",
+                f"Recibo del {recibo.fecha:%d/%m/%Y}: se pagaron {pesos(m.importe)} del remito {m.remito} "
+                f"y no hay factura cargada con ese número", m.importe, factura=None)
+        elif m.porcentaje is not None:
+            esperado = (f.total * m.porcentaje / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if abs(m.importe - esperado) > settings.BACKLAB_TOLERANCIA:
+                reg(f"PCT:{recibo.id}:{i}:", "PORCENTAJE_RECIBO",
+                    f"Remito {m.remito}: liquidado {pesos(m.importe)}, el {m.porcentaje}% de {pesos(f.total)} es {pesos(esperado)}",
+                    m.importe - esperado, factura=f)
+    for tag, i, tipo, desc, monto in _problemas_recibo(
+            recibo.subtotal, recibo.total_retenciones, recibo.neto, list(recibo.deducciones.order_by("id"))):
+        reg(f"{tag}:{recibo.id}:" + ("" if i is None else f"{i}:"), tipo, desc, monto)
+    for prefijo in ("PCT", "REMITO", "DED", "NETO"):
+        cerrar_obsoletas(f"{prefijo}:{recibo.id}:", vigentes)
+
+
+def vincular_movimientos_pendientes(factura: Factura) -> int:
+    """Asigna los movimientos sin factura con su remito y profesional; re-controla los recibos de la factura
+    (cierra REMITO de lo vinculado y revisa el porcentaje contra el total actual)."""
+    n = Movimiento.objects.filter(
+        factura=None, remito=factura.numero, profesional_codigo=factura.profesional_codigo).update(factura=factura)
+    for recibo in Recibo.objects.filter(movimientos__factura=factura).distinct():
+        controlar_recibo(recibo)
+    return n

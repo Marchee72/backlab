@@ -14,8 +14,8 @@ from control.models import Diferencia
 from precios.servicios import valor_ub
 
 from .cargas import (
-    ExcepcionConflicto, FacturaExistente, ObraSocialDesconocida, cargar_factura, crear_excepcion_desde_diferencia, marcar_error_ctb,
-    vista_previa_factura)
+    ExcepcionConflicto, FacturaExistente, ObraSocialDesconocida, ReciboExistente, cargar_factura, cargar_recibos, crear_excepcion_desde_diferencia, marcar_error_ctb,
+    vista_previa_factura, vista_previa_recibos)
 from .models import Factura
 
 MAX_BYTES = 2_000_000
@@ -175,3 +175,66 @@ def error_ctb(request, pk, codigo):
             marcar_error_ctb(d, nota)
         messages.success(request, f"{len(fila['difs'])} renglón(es) del código {codigo} marcados como error del CTB.")
     return redirect("cobranza:factura", pk=f.pk)
+
+
+def subir_recibo(request):
+    errores = []
+    if request.method == "POST":
+        archivos = request.FILES.getlist("archivos")
+        if not archivos:
+            errores.append("Elegí al menos un archivo PDF.")
+        validos = []
+        for f in archivos:
+            contenido = f.read(MAX_BYTES + 1)
+            try:
+                if len(contenido) > MAX_BYTES:
+                    raise ArchivoInvalido("el archivo es demasiado grande para ser un recibo")
+                vista_previa_recibos(contenido)
+            except ArchivoInvalido as e:
+                errores.append(f"{f.name}: {e}")
+            else:
+                validos.append(ArchivoSubido(
+                    tipo=ArchivoSubido.RECIBO, nombre=f.name, contenido=contenido, subido_por=request.user))
+        if not errores:  # un archivo ilegible rechaza todo el envío: no se guarda nada
+            ArchivoSubido.objects.bulk_create(validos)
+            return _previa_recibo(request, [a.id for a in validos])
+    return render(request, "cobranza/subir_recibo.html", {"errores": errores})
+
+
+def vista_previa_recibo(request):
+    return _previa_recibo(request, _ids(request))
+
+
+def _previa_recibo(request, ids, errores=()):
+    items = []
+    for a in ArchivoSubido.objects.filter(pk__in=ids, tipo=ArchivoSubido.RECIBO).order_by("pk"):
+        try:
+            items.append({"archivo": a, "previas": vista_previa_recibos(bytes(a.contenido))})
+        except ArchivoInvalido as e:
+            items.append({"archivo": a, "invalido": str(e)})
+    return render(request, "cobranza/vista_previa_recibo.html", {"items": items, "errores": errores})
+
+
+@require_POST
+def confirmar_recibo(request):
+    ids = _ids(request)
+    cargados, errores = [], []
+    try:
+        with transaction.atomic():  # todo el lote o nada
+            for a in ArchivoSubido.objects.filter(pk__in=ids, tipo=ArchivoSubido.RECIBO).order_by("pk"):
+                try:
+                    cargados += cargar_recibos(a, reemplazar=request.POST.get(f"reemplazar_{a.pk}") == "1")
+                except ReciboExistente as e:
+                    errores.append(f"{e} Marcá «Reemplazar» para volver a cargarlo.")
+                except ArchivoInvalido as e:
+                    errores.append(str(e))
+            if errores:
+                raise ValueError  # deshace los que sí se pudieron
+    except ValueError:
+        return _previa_recibo(request, ids, errores)
+    for r in cargados:
+        con_factura = r.movimientos.exclude(factura=None).count()
+        messages.success(
+            request, f"Recibo del {r.fecha:%d/%m/%Y} cargado: {r.movimientos.count()} movimientos, "
+                     f"{con_factura} con factura encontrada, {r.diferencias.exclude(estado='RESUELTA').count()} diferencias")
+    return redirect("inicio")

@@ -45,9 +45,14 @@ def test_no_duplica_al_subir_dos_veces(subir):
     assert Factura.objects.count() == 1
 
 
-@pytest.mark.skip(reason="Task 10")
 def test_reemplazo_conserva_movimientos_y_estados(subir):
-    pass
+    from cobranza.cargas import cargar_recibos
+    f = cargar_factura(subir(IAPOS))
+    cargar_recibos(subir("recibos/RECIBOS301126-160.pdf"))
+    d = f.diferencias.get(tipo="PRECIO"); d.estado = "RECLAMADA"; d.save()
+    f2 = cargar_factura(subir(IAPOS), reemplazar=True)
+    assert f2.id == f.id and f2.movimientos.count() == 1
+    assert f2.diferencias.get(tipo="PRECIO").estado == "RECLAMADA"
 
 
 def test_reemplazo_conserva_id_y_estados(subir):

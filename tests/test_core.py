@@ -46,7 +46,7 @@ def test_login_publico(client, db):
 
 
 @pytest.mark.parametrize("valor,esperado", [
-    (Decimal("1234.56"), "$ 1.234,56"), (Decimal("-1234.5"), "− $ 1.234,50"),
+    (Decimal("1234.56"), "$ 1.234,56"), (Decimal("-1234.5"), "-$ 1.234,50"),
     (Decimal("0"), "$ 0,00"), (None, "—"), (Decimal("3548350"), "$ 3.548.350,00"),
 ])
 def test_pesos(valor, esperado):
@@ -55,7 +55,7 @@ def test_pesos(valor, esperado):
 
 def test_pesos_enteros_y_signo():
     assert pesos(Decimal("2653527.74"), 0) == "$ 2.653.528" and pesos(Decimal("-0.4"), 0) == "$ 0"
-    assert pesos(Decimal("-14114")) == "\u2212 $ 14.114,00"
+    assert pesos(Decimal("-14114")) == "-$ 14.114,00"
 
 
 @pytest.mark.parametrize("nombre,iniciales", [

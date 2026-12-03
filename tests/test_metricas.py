@@ -151,7 +151,7 @@ def test_perdidas_exporta_las_dos_tablas(admin_client, db_octubre):
 
 def test_matriz_marca_aproximados(admin_client, db_octubre):
     html = admin_client.get(reverse("metricas:matriz"), {"mes": "2026-10"}).content.decode()
-    assert "≈ − $ 14.114,00" in html  # 0005 PAMI: costo del nomenclador más antiguo
+    assert "≈ -$ 14.114,00" in html  # 0005 PAMI: costo del nomenclador más antiguo
     assert "solo las celdas con costo" in html
 
 

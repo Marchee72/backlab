@@ -7,14 +7,20 @@ register = template.Library()
 
 @register.filter
 def pesos(valor, decimales=2):
-    """Decimal -> '$ 1.234,56' (negativos '− $ 1.234,56', con el signo menos U+2212); None -> '—'.
+    """Decimal -> '$ 1.234,56' (negativos '-$ 1.234,56', guion ASCII: se pega como número en la planilla); None -> '—'.
     `pesos:0` redondea a pesos enteros (cifras aproximadas). No usa el locale."""
     if valor is None:
         return "—"
     d = int(decimales)
     v = Decimal(valor).quantize(Decimal(1).scaleb(-d), rounding=ROUND_HALF_UP)
     texto = f"{abs(v):,.{d}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"{'− ' if v < 0 else ''}$ {texto}"
+    return f"{'-' if v < 0 else ''}$ {texto}"
+
+
+@register.filter
+def negativo(valor):
+    """Importe que resta (retenciones, deducciones) -> su opuesto, para mostrarlo con `|negativo|pesos`."""
+    return None if valor is None else -Decimal(valor)
 
 
 @register.filter

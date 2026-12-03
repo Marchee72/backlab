@@ -64,7 +64,7 @@ def test_factura_vieja_pide_seguimiento(os_prueba):
 def test_sin_diferencias_muestra_sello_verde(admin_client, db_octubre_sin_diferencias):
     html = admin_client.get("/").content.decode()
     assert "Nada para reclamar" in html and "Reclamo hasta" not in html
-    assert "− $" not in html.split("Nada para reclamar")[0].split("Para hacer hoy")[1]  # sin montos de diferencias
+    assert "-$" not in html.split("Nada para reclamar")[0].split("Para hacer hoy")[1]  # sin montos de diferencias
 
 
 @pytest.mark.lento
@@ -81,6 +81,8 @@ def test_inicio_muestra_cifras_y_links(admin_client, db_octubre, django_assert_m
     assert f"ver las {len(ind) - 5} restantes" in html
     assert f'Bandeja de diferencias ({sum(i.de_diferencias for i in ind)} pendientes)' in html
     assert "SECRETO" not in html
+    # negativos con guion ASCII (se pegan en la planilla como número); las retenciones restan con el mismo filtro
+    assert "-$ 227.755,31" in html and "−" not in html
 
 
 def test_sin_recibo_del_mes(admin_client, os_prueba):

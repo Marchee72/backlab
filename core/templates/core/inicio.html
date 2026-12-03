@@ -71,7 +71,7 @@
   <table>
     <tbody>
     {% for m in cobro.movimientos %}<tr><td>{% if m.factura %}<a href="{% url 'cobranza:factura' m.factura.pk %}">{{ m.factura.obra_social.grupo }} {{ m.remito }}</a>{% else %}Remito {{ m.remito }}{% endif %}{% if m.porcentaje %} · {{ m.porcentaje|floatformat:"0" }} %{% endif %}</td><td class="derecha">{{ m.importe|pesos }}</td></tr>{% endfor %}
-    <tr><td class="nota">Retenciones CTB</td><td class="derecha nota">− {{ cobro.recibo.total_retenciones|pesos }}</td></tr>
+    <tr><td class="nota">Retenciones CTB</td><td class="derecha nota">{{ cobro.recibo.total_retenciones|negativo|pesos }}</td></tr>
     <tr class="neto"><td><b>Neto</b></td><td class="derecha"><b class="cobrado">{{ cobro.recibo.neto|pesos }}</b></td></tr>
     </tbody>
   </table>
@@ -83,8 +83,8 @@
       <thead><tr><th>Concepto</th><th class="derecha">Importe</th></tr></thead>
       <tbody>
         <tr><td>Liquidado</td><td class="derecha">{{ cobro.recibo.subtotal|pesos }}</td></tr>
-        {% for d in cobro.deducciones %}<tr><td class="nota">{{ d.concepto|capfirst }}</td><td class="derecha nota">− {{ d.importe|pesos }}</td></tr>{% endfor %}
-        <tr><td>Retenciones</td><td class="derecha">− {{ cobro.recibo.total_retenciones|pesos }}</td></tr>
+        {% for d in cobro.deducciones %}<tr><td class="nota">{{ d.concepto|capfirst }}</td><td class="derecha nota">{{ d.importe|negativo|pesos }}</td></tr>{% endfor %}
+        <tr><td>Retenciones</td><td class="derecha">{{ cobro.recibo.total_retenciones|negativo|pesos }}</td></tr>
         <tr><td><b>Neto</b></td><td class="derecha"><b>{{ cobro.recibo.neto|pesos }}</b></td></tr>
       </tbody>
     </table></div>

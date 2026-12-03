@@ -14,9 +14,7 @@
  */
 (function () {
   "use strict";
-  var moneda = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 });
-  // como el filtro `pesos` de las plantillas: negativos con el signo menos U+2212
-  var pesos = { format: function (v) { var t = moneda.format(v); return t.charAt(0) === "-" ? "− " + t.slice(1) : t; } };
+  var pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 }); // negativos «-$»
   var compacto = new Intl.NumberFormat("es-AR", { notation: "compact", maximumFractionDigits: 1 });
   var marcas = ["circle", "rectRot", "triangle"]; // la identidad no depende solo del color
 

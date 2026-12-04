@@ -19,7 +19,7 @@ def _precio_urocultivo():
     return item.precio
 
 
-def _paciente(os_, nombre="MUÑOZ, JOSÉ M."):
+def _paciente(os_, nombre="ÑANDÚ, JOSÉ PRUEBA"):
     pres = Presentacion.objects.create(fecha=FECHA)
     return PacientePresentado.objects.create(presentacion=pres, obra_social=os_, nombre=nombre)
 
@@ -100,7 +100,7 @@ def test_fecha_anterior_usa_nomenclador_mas_antiguo_aproximado(os_prueba):
 def test_busqueda_sin_tildes_ni_puntuacion(os_prueba):
     p = _paciente(os_prueba)
     _paciente(os_prueba, "OTRO PACIENTE")
-    for q in ("munoz jose", "MUÑOZ, JOSÉ", "jose m", "Muñoz"):
+    for q in ("nandu jose", "ÑANDÚ, JOSÉ", "jose p", "Ñandú"):
         assert [x.pk for x in buscar_pacientes(q)] == [p.pk]
 
 
@@ -116,7 +116,7 @@ def test_cargar_documento_con_filas_y_control(os_prueba):
              "form-0-importe": f"{precio + 7:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
              "form-1-analisis": "Otro", "form-1-importe": "100,00",
              "form-2-analisis": "", "form-2-importe": ""}
-    r = c.post(reverse("pacientes:cargar_derivaciones") + "?q=munoz", datos)
+    r = c.post(reverse("pacientes:cargar_derivaciones") + "?q=nandu", datos)
     assert r.status_code == 302
     assert Derivacion.objects.count() == 2
     assert _claves() == {f"DERIV:{Derivacion.objects.get(codigo_turner='UROA').id}:",
@@ -183,9 +183,9 @@ def test_asignar_anonimo_redirige(db):
 def test_listado_ofrece_select_de_pacientes_con_fecha(os_prueba):
     _deriv(100, codigo="")  # fecha de la derivación: 03/12/2026
     pres = Presentacion.objects.create(fecha=date(2026, 5, 7))
-    p = PacientePresentado.objects.create(presentacion=pres, obra_social=os_prueba, nombre="MUÑOZ, JOSÉ")
-    html = _login().get(reverse("pacientes:derivaciones"), {"q": "munoz"}).content.decode()
-    assert f'<option value="{p.pk}">MUÑOZ, JOSÉ (07/05/2026)</option>' in html
+    p = PacientePresentado.objects.create(presentacion=pres, obra_social=os_prueba, nombre="ÑANDÚ, JOSÉ")
+    html = _login().get(reverse("pacientes:derivaciones"), {"q": "nandu"}).content.decode()
+    assert f'<option value="{p.pk}">ÑANDÚ, JOSÉ (07/05/2026)</option>' in html
 
 
 def test_asignar_id_no_numerico_no_explota(db):
@@ -257,8 +257,8 @@ def test_sin_nomenclador_no_es_aproximado(db):
 
 
 def test_costo_por_paciente_agrupa_por_nombre_normalizado(os_prueba):
-    _deriv(100, _paciente(os_prueba, "MUÑOZ, JOSÉ"), codigo="")
-    _deriv(50, _paciente(os_prueba, "munoz jose"), codigo="")
+    _deriv(100, _paciente(os_prueba, "ÑANDÚ, JOSÉ"), codigo="")
+    _deriv(50, _paciente(os_prueba, "nandu jose"), codigo="")
     r = _login().get(reverse("pacientes:derivaciones"))
     primera = r.context["derivaciones"][0].paciente.nombre  # la lista va de la más nueva a la más vieja
-    assert r.context["por_paciente"] == [(primera, Decimal("150.00"))] and primera == "munoz jose"
+    assert r.context["por_paciente"] == [(primera, Decimal("150.00"))] and primera == "nandu jose"

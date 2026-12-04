@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Decimal
 
@@ -14,13 +15,16 @@ def test_avalian():
     assert (f.profesional_codigo, f.profesional_nombre) == ("1129", "BERNAT YACO")
     assert (f.total, f.cant_ordenes, f.cant_prestaciones) == (Decimal("208625.45"), 2, 25)
     assert (f.a_cargo_afiliado, f.a_cargo_mutual) == (Decimal("0.00"), Decimal("208625.45"))
-    assert f.renglones[0] == RenglonFactura(date(2026, 10, 27), "001043758526", "047522312 00", "0001", "ACTO BIOQUIMICO", Decimal("4243.23"))
+    r = f.renglones[0]  # orden y afiliado son datos de un paciente: se controla la forma, no el valor
+    assert (r.fecha, r.codigo, r.descripcion, r.importe) == (date(2026, 10, 27), "0001", "ACTO BIOQUIMICO", Decimal("4243.23"))
+    assert re.fullmatch(r"\d{12}", r.orden) and re.fullmatch(r"\d{9} \d{2}", r.afiliado)
 
 
 def test_medife_prefijo_distinto():
     f = leer_factura_txt(leer_asset("facturas/112938400.TXT"))
     assert (f.numero, len(f.renglones), f.total) == ("70631", 11, Decimal("51130.30"))
-    assert (f.renglones[0].orden, f.renglones[0].afiliado) == ("44912711", "306180021010")
+    r = f.renglones[0]
+    assert re.fullmatch(r"\d{8}", r.orden) and re.fullmatch(r"\d{12}", r.afiliado)
 
 
 def test_pami_fechas_de_meses_anteriores():

@@ -124,7 +124,7 @@ Formato de texto fijo. Datos a leer:
 
 - Encabezado: hoja nro, **período** (ej. `OCTUBRE 2026`), **nro de factura** (ej. `70621`), **obra social** (código y nombre, ej. `1713 AVALIAN ON LINE GRAVADO`), profesional (`PROF.1129 BERNAT YACO`).
 - **Identidad de la factura = nro de factura + profesional.** El CTB usa el mismo número de factura por obra social y mes para todos los profesionales, con una hoja por profesional; Yaco y Cande pueden tener la misma factura con montos distintos (ej. 70614 PAMI: $3.548.350 en la hoja de Yaco, $1.281.375 en la otra). El profesional se lee del archivo; no se carga a mano ni condiciona nada más: métricas, saldos y cruces son siempre del laboratorio.
-- Renglones: `000*27/10*001043758526   *047522312 00*0001-ACTO BIOQUIMICO   4243.23` → **fecha** (dd/mm, el año sale del período: si el mes es posterior al del período, es del año anterior), **nro de orden**, **nro de afiliado**, **código** (4 dígitos), descripción, **importe**.
+- Renglones: `000*27/10*012345678901   *012345678 00*0001-ACTO BIOQUIMICO   4243.23` → **fecha** (dd/mm, el año sale del período: si el mes es posterior al del período, es del año anterior), **nro de orden**, **nro de afiliado**, **código** (4 dígitos), descripción, **importe**.
 - Pie: total U. Gastos, total U. Bioquím., **total aranceles**, **cantidad de órdenes**, **cantidad de prestaciones**, a cargo afiliado, a cargo mutual.
 
 Controles al cargar:

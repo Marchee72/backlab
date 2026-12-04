@@ -33,7 +33,7 @@ def test_pami_duplicado_cd4(subir):
     f = cargar_factura(subir(PAMI))
     assert time.monotonic() - t < 5
     d = f.diferencias.get(tipo="DUPLICADO")
-    assert d.monto == Decimal("17250.00") and "13463897" in d.clave
+    assert d.monto == Decimal("17250.00") and d.clave.startswith(f"DUP:{f.id}:") and d.clave.endswith(f":{d.prestacion.codigo}")
     assert f.diferencias.filter(tipo="PRECIO").count() == 264
     assert f.diferencias.filter(tipo="SIN_PRECIO").count() == 8
 

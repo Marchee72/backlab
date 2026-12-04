@@ -276,12 +276,12 @@ def test_avalian():
     assert (f.profesional_codigo, f.profesional_nombre) == ("1129", "BERNAT YACO")
     assert (f.total, f.cant_ordenes, f.cant_prestaciones) == (Decimal("208625.45"), 2, 25)
     assert (f.a_cargo_afiliado, f.a_cargo_mutual) == (Decimal("0.00"), Decimal("208625.45"))
-    assert f.renglones[0] == RenglonFactura(date(2026,10,27), "001043758526", "047522312 00", "0001", "ACTO BIOQUIMICO", Decimal("4243.23"))
+    assert f.renglones[0] == RenglonFactura(date(2026,10,27), "012345678901", "012345678 00", "0001", "ACTO BIOQUIMICO", Decimal("4243.23"))
 
 def test_medife_prefijo_distinto():
     f = leer_factura_txt(leer_asset("facturas/112938400.TXT"))
     assert (f.numero, len(f.renglones), f.total) == ("70631", 11, Decimal("51130.30"))
-    assert (f.renglones[0].orden, f.renglones[0].afiliado) == ("44912711", "306180021010")
+    assert (f.renglones[0].orden, f.renglones[0].afiliado) == ("12345678", "123456789012")
 
 def test_pami_fechas_de_meses_anteriores():
     f = leer_factura_txt(leer_asset("facturas/112960000.TXT"))
@@ -410,7 +410,7 @@ def test_carga_iapos_marca_vdrl(db):
 def test_pami_duplicado_cd4(db):
     f = cargar_factura(subir("facturas/112960000.TXT"))
     d = f.diferencias.get(tipo="DUPLICADO")
-    assert d.monto == Decimal("17250.00") and "13463897" in d.clave
+    assert d.monto == Decimal("17250.00") and "87654321" in d.clave
     assert f.diferencias.filter(tipo="PRECIO").count() == 264
     assert f.diferencias.filter(tipo="SIN_PRECIO").count() == 8
 
@@ -673,18 +673,18 @@ def test_acto_bioquimico_sin_costo(db):  # "0001" → SIN_COSTO
 - Consumes: `Prestacion`, `estado_de`, `registrar`.
 - Produces:
   - `Presentacion(fecha: date, nota, cerrada: bool=False)`; `PacientePresentado(presentacion FK, obra_social FK, nombre, autorizacion: str blank, atendio: choices YACO|CANDE blank=True, notas, orden_manual: str blank, total_presentado: Decimal null)`.
-  - `cruzar(p: PacientePresentado) -> Cruce` (dataclass `estado: "ENCONTRADO"|"PROBABLE"|"NO_ENCONTRADO"|"SIN_AUTORIZACION"|"MANUAL"`, `prestaciones: list[Prestacion]`, `factura: Factura | None`, `liquidado: Decimal`, `cobrado: Decimal`, `pendiente: Decimal`). Calculado al vuelo (no se guarda). Normalización: solo dígitos, sin ceros a la izquierda. `orden_manual` → MANUAL. Regla `IGUAL`: orden == autorización; regla `ULTIMOS6`: orden == últimos 6 dígitos de la autorización (OSPAC: `C2026228567` ↔ `000000228567`). Si no hay igualdad, PROBABLE cuando alguna orden de la misma obra social termina en los últimos 6 dígitos de la autorización. `cobrado = liquidado × porcentaje_cobrado` de su factura.
+  - `cruzar(p: PacientePresentado) -> Cruce` (dataclass `estado: "ENCONTRADO"|"PROBABLE"|"NO_ENCONTRADO"|"SIN_AUTORIZACION"|"MANUAL"`, `prestaciones: list[Prestacion]`, `factura: Factura | None`, `liquidado: Decimal`, `cobrado: Decimal`, `pendiente: Decimal`). Calculado al vuelo (no se guarda). Normalización: solo dígitos, sin ceros a la izquierda. `orden_manual` → MANUAL. Regla `IGUAL`: orden == autorización; regla `ULTIMOS6`: orden == últimos 6 dígitos de la autorización (OSPAC: `C2026654321` ↔ `000000654321`). Si no hay igualdad, PROBABLE cuando alguna orden de la misma obra social termina en los últimos 6 dígitos de la autorización. `cobrado = liquidado × porcentaje_cobrado` de su factura.
   - `cerrar_presentacion(pres: Presentacion) -> int` — marca `cerrada` y registra `PACIENTE:{p.id}:` (PACIENTE_NO_ENCONTRADO) por cada no encontrado; devuelve cuántos.
   - Vistas: lista de presentaciones; detalle con tabla obra social, paciente, autorización, atendió, notas, resultado, factura, prestaciones, liquidado, cobrado, pendiente, diferencia vs presentado; carga de pacientes por formulario o **pegando filas de una planilla** (columnas separadas por tab: obra social (grupo o código), paciente, autorización, atendió, notas; una vista previa marca filas con obra social desconocida); botón "Cerrar presentación"; asignar orden a mano.
 
 - [ ] **Step 1: Tests que fallan:**
 
 ```python
-def test_cruce_igual(db):  # IAPOS 70615 cargada; autorización "6971246" → ENCONTRADO, liquidado = suma de sus prestaciones
-def test_cruce_ospac_ultimos6(db):  # OSPAC 70599 cargada; "C2026228567" → ENCONTRADO
-def test_no_encontrado_y_cierre(db):  # autorización 6947694 sin factura → NO_ENCONTRADO; cerrar_presentacion → 1 diferencia
+def test_cruce_igual(db):  # IAPOS 70615 cargada; autorización "1234567" → ENCONTRADO, liquidado = suma de sus prestaciones
+def test_cruce_ospac_ultimos6(db):  # OSPAC 70599 cargada; "C2026654321" → ENCONTRADO
+def test_no_encontrado_y_cierre(db):  # autorización 7654321 sin factura → NO_ENCONTRADO; cerrar_presentacion → 1 diferencia
 def test_cobrado_por_paciente(db):  # tras recibo: cobrado = liquidado × 0.95
-def test_pegar_desde_planilla(admin_client):  # "PAMI\tPACIENTE DE PRUEBA\t6950151\tCande\turo positivo" → 1 paciente, atendio CANDE
+def test_pegar_desde_planilla(admin_client):  # "PAMI\tPACIENTE DE PRUEBA\t1112223\tCande\turo positivo" → 1 paciente, atendio CANDE
 ```
 
 - [ ] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** → PASS.

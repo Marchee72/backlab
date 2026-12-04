@@ -73,6 +73,8 @@ python manage.py importar_excel_historico --facturas PLANILLA.xlsx --profesional
 
 Es una importación única: no la repitas sobre la misma base.
 
+Orden de carga: corré la importación histórica primero y **no subas después los recibos viejos** de las facturas que trae el Excel: su CANCELADO (que entra como AJUSTE) ya incluye esos pagos, y el PAGO del recibo se sumaría y la factura figuraría cobrada de más. Los recibos se suben desde el primero posterior a la planilla.
+
 ## Ejecución en producción
 
 **Nunca uses `DEBUG=1` en producción: las páginas de error muestran datos de pacientes.**

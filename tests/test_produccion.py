@@ -76,3 +76,8 @@ def test_allowed_hosts_ignora_espacios_y_vacios():
     r = _manage("shell", "-c", "from django.conf import settings as s; print(s.ALLOWED_HOSTS)",
                 **{**PROD, "ALLOWED_HOSTS": " a.com, ,b.com,"})
     assert "['a.com', 'b.com']" in r.stdout, r.stderr
+
+
+def test_asgi_sin_entorno_es_produccion_y_exige_secret_key():
+    r = _correr([sys.executable, "-c", "import backlab.asgi"])
+    assert r.returncode != 0 and "ImproperlyConfigured" in r.stderr and "SECRET_KEY" in r.stderr

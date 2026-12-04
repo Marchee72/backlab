@@ -172,3 +172,22 @@ def test_confirmar_factura_valueerror_real_no_se_traga(admin_client, subir, monk
     monkeypatch.setattr("cobranza.views.cargar_factura", falla)
     with pytest.raises(ValueError, match="bug"):
         admin_client.post("/facturas/confirmar/", {"archivo": [a.id]})
+
+
+def test_txt_reemplaza_factura_historica(subir):
+    from datetime import date
+    from django.utils import timezone
+    f = cargar_factura(subir(FEDERADA))
+    Factura.objects.filter(pk=f.pk).update(historica=True, fecha_recepcion=date(2026, 1, 1))
+    f = cargar_factura(subir(FEDERADA), reemplazar=True)
+    f.refresh_from_db()
+    assert not f.historica and f.fecha_recepcion == timezone.localdate()
+
+
+def test_txt_reemplaza_no_historica_conserva_recepcion(subir):
+    from datetime import date
+    f = cargar_factura(subir(FEDERADA))
+    Factura.objects.filter(pk=f.pk).update(fecha_recepcion=date(2026, 11, 2))
+    f = cargar_factura(subir(FEDERADA), reemplazar=True)
+    f.refresh_from_db()
+    assert f.fecha_recepcion == date(2026, 11, 2)

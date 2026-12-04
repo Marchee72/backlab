@@ -102,8 +102,9 @@ def _de_diferencias(g, hoy) -> Indicacion:
 
 
 def estados_facturas(hoy):
-    """[(factura, estado)] de las facturas no históricas, con una sola consulta de movimientos."""
-    qs = Factura.objects.filter(historica=False).select_related("obra_social").prefetch_related("movimientos")
+    """[(factura, estado)] de todas las facturas, con una sola consulta de movimientos. Incluye las históricas: una
+    importada sin cobrar es deuda y alerta igual (las métricas las siguen excluyendo)."""
+    qs = Factura.objects.select_related("obra_social").prefetch_related("movimientos")
     return [(f, estado_de(f, hoy)) for f in qs]
 
 
@@ -234,7 +235,7 @@ def tablero(desde: date, hasta: date, hoy: date, estados) -> dict:
     """Columna derecha y bajo el pliegue para el período [desde, hasta] (un mes)."""
     fs = filas(desde, hasta)
     r = resumen(fs)
-    del_mes = [(f, e) for f, e in estados if desde <= f.periodo <= hasta]
+    del_mes = [(f, e) for f, e in estados if desde <= f.periodo <= hasta and not f.historica]  # cifras del mes: métrica
     hace12 = (desde - timedelta(days=334)).replace(day=1)
     primero = Factura.objects.filter(historica=False).order_by("periodo").values_list("periodo", flat=True).first()
     meses = evolucion_mensual(min(max(hace12, primero.replace(day=1)) if primero else hace12, desde), hasta)

@@ -179,3 +179,15 @@ def test_valueerror_real_no_se_traga(admin_client, subir, monkeypatch):
     monkeypatch.setattr("cobranza.views.cargar_recibos", falla)
     with pytest.raises(ValueError, match="bug"):
         admin_client.post("/facturas/recibos/confirmar/", {"archivo": [a.id]})
+
+
+def test_diferencias_del_recibo_vencen_desde_la_fecha_del_recibo(subir):
+    from datetime import timedelta
+    from django.conf import settings
+    [r] = cargar_recibos(subir(RECIBO))  # sin facturas: REMITO_SIN_FACTURA
+    limite = r.fecha + timedelta(days=settings.BACKLAB_DIAS_RECLAMO)
+    assert set(Diferencia.objects.filter(recibo=r).values_list("fecha_limite_reclamo", flat=True)) == {limite}
+    cargar_factura(subir(IAPOS))
+    Factura.objects.filter(numero="70615").update(total=Decimal("180000.00"))
+    cargar_recibos(subir(RECIBO), reemplazar=True)
+    assert Diferencia.objects.get(tipo="PORCENTAJE_RECIBO").fecha_limite_reclamo == limite

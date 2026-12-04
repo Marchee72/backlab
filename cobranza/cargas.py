@@ -93,6 +93,8 @@ def cargar_factura(archivo, reemplazar: bool = False) -> Factura:
         profesional_nombre=leida.profesional_nombre, obra_social=os_, periodo=leida.periodo, hoja=leida.hoja,
         total=leida.total, cant_ordenes=leida.cant_ordenes, cant_prestaciones=leida.cant_prestaciones,
         a_cargo_afiliado=leida.a_cargo_afiliado, a_cargo_mutual=leida.a_cargo_mutual, archivo=archivo)
+    if existente and existente.historica:  # el .TXT reemplaza a la fila del Excel: pasa a contar en métricas y plazos
+        campos.update(historica=False, fecha_recepcion=timezone.localdate())
     if existente:
         for k, v in campos.items():
             setattr(existente, k, v)
@@ -293,12 +295,14 @@ def cargar_recibos(archivo, reemplazar: bool = False) -> list[Recibo]:
 
 def controlar_recibo(recibo: Recibo) -> None:
     """PCT, REMITO, DED y NETO del recibo. Las claves usan el id del recibo y el renglón, no el del movimiento,
-    para que los estados sobrevivan a un reemplazo (que recrea los movimientos)."""
+    para que los estados sobrevivan a un reemplazo (que recrea los movimientos). El plazo de reclamo corre desde
+    la fecha del recibo."""
     vigentes = set()
+    limite = recibo.fecha + timedelta(days=settings.BACKLAB_DIAS_RECLAMO)
 
     def reg(clave, tipo, descripcion, monto, **refs):
         vigentes.add(clave)
-        registrar(clave, tipo, descripcion, monto, recibo=recibo, **refs)
+        registrar(clave, tipo, descripcion, monto, recibo=recibo, fecha_limite_reclamo=limite, **refs)
 
     for i, m in enumerate(recibo.movimientos.select_related("factura").order_by("id")):
         f = m.factura

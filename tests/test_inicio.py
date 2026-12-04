@@ -178,3 +178,18 @@ def test_diferencia_sin_factura_ni_renglon_no_rompe(db):
     [i, _] = indicaciones(HOY)
     assert i.titulo == "Revisar 1 diferencia de tipo precio" and i.url == reverse("control:diferencias") + "?tipo=PRECIO"
     assert "Juan" not in i.titulo + i.detalle
+
+
+def test_factura_historica_impaga_es_deuda_pero_no_metrica(admin_client, os_prueba):
+    def fac(numero, periodo, **kw):
+        return Factura.objects.create(numero=numero, profesional_codigo="P", profesional_nombre="X", obra_social=os_prueba,
+                                      periodo=periodo, total=Decimal("500"), a_cargo_afiliado=0, a_cargo_mutual=500,
+                                      fecha_recepcion=periodo, **kw)
+    vieja = fac("H1", date(2026, 3, 1), historica=True)
+    fac("N1", date(2026, 10, 1))
+    assert any(i.titulo.startswith("Seguir factura H1 ") for i in indicaciones(HOY))
+    r = admin_client.get("/")
+    assert vieja in [f for f, _ in r.context["deuda"]] and r.context["total_deuda"] == Decimal("1000")
+    assert r.context["mes"] == date(2026, 10, 1)  # el mes por defecto sigue saliendo de las no históricas
+    r = admin_client.get("/", {"mes": "2026-03"})
+    assert r.context["facturas_mes"] == 0  # las cifras del mes siguen sin contar las históricas

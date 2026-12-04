@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from cobranza.estados import parsear_importe
-from core.utiles import entero, mes as mes_de
+from core.utiles import entero, faltan_en_bd, mes as mes_de
 from precios.models import ObraSocial
 
 from .cruce import cerrar_presentacion, construir_indice, cruzar
@@ -80,11 +80,16 @@ def pegar(request, pk):
         return render(request, "pacientes/vista_previa.html", {
             "pres": pres, "filas": filas, "texto": texto, "validas": sum(1 for f in filas if not f["error"])})
     validas = [f for f in filas if not f["error"]]
+    vistas = {}  # pegar dos veces lo mismo (doble envío) no duplica; dos filas iguales en un pegado sí son dos pacientes
+    nuevas = [f for f in validas if faltan_en_bd(
+        pres.pacientes.filter(obra_social=f["obra_social"], nombre=f["nombre"], autorizacion=f["autorizacion"]),
+        vistas, (f["obra_social"].pk, f["nombre"], f["autorizacion"]))]
     PacientePresentado.objects.bulk_create([
         PacientePresentado(presentacion=pres, obra_social=f["obra_social"], nombre=f["nombre"], autorizacion=f["autorizacion"],
-                           atendio=f["atendio"], notas=f["notas"]) for f in validas])
-    omitidas = len(filas) - len(validas)
-    messages.success(request, f"{len(validas)} pacientes agregados" + (f"; {omitidas} filas omitidas por error." if omitidas else "."))
+                           atendio=f["atendio"], notas=f["notas"]) for f in nuevas])
+    omitidas, ya = len(filas) - len(validas), len(validas) - len(nuevas)
+    messages.success(request, f"{len(nuevas)} pacientes agregados" + (f"; {ya} ya estaban cargados" if ya else "")
+                     + (f"; {omitidas} filas omitidas por error." if omitidas else "."))
     return _volver(pres)
 
 

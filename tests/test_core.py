@@ -97,3 +97,11 @@ def test_ids_y_meses_raros_no_dan_500(admin_client, os_prueba, raro):
         assert admin_client.get(url, datos).status_code in (200, 302), url
     for url, datos in posts:
         assert admin_client.post(url, datos).status_code in (200, 302), url
+
+
+def test_base_carga_el_guardia_de_doble_envio(admin_client):
+    from pathlib import Path
+    html = admin_client.get("/").content.decode()
+    assert "core/un-envio.js" in html
+    js = (Path(__file__).resolve().parent.parent / "core/static/core/un-envio.js").read_text(encoding="utf-8")
+    assert "dataset.enviado" in js and "pageshow" in js and "preventDefault" in js

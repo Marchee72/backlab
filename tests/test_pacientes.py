@@ -204,3 +204,25 @@ def test_ultimos6_con_ceros_no_da_falso_probable(os_prueba):
 def test_orden_con_ceros_a_la_izquierda_sigue_siendo_probable(os_prueba):
     _fac(os_prueba, "1", "000123456")
     assert cruzar(_pac(_pres(), os_prueba, "9123456")).estado == "PROBABLE"
+
+
+def test_pegar_dos_veces_no_duplica(admin_client, os_prueba):
+    pres = _pres()
+    texto = "TEST\tPACIENTE DE PRUEBA\t1112223\t\t\nTEST\tPACIENTE DE PRUEBA\t1112223\t\t\nTEST\tOTRO PACIENTE\t2\t\t"
+    url = reverse("pacientes:pegar", args=[pres.pk])
+    admin_client.post(url, {"filas": texto, "accion": "confirmar"})
+    assert pres.pacientes.count() == 3  # dos filas iguales en un mismo pegado son dos pacientes
+    r = admin_client.post(url, {"filas": texto, "accion": "confirmar"}, follow=True)
+    assert pres.pacientes.count() == 3
+    assert any("3 ya estaban cargados" in str(m) for m in r.context["messages"])
+
+
+@pytest.mark.parametrize("modelo", ["pacientes/presentacion", "pacientes/pacientepresentado", "pacientes/derivacion",
+                                    "cobranza/movimiento"])
+def test_admin_permite_corregir(admin_client, os_prueba, modelo):
+    pres = _pres(); _pac(pres, os_prueba, "1")
+    f = _fac(os_prueba, "9001", "1")
+    Movimiento.objects.create(factura=f, remito="9001", profesional_codigo="1", tipo="AJUSTE", fecha=date(2026, 11, 30),
+                              importe=Decimal("1"), nota="n")
+    r = admin_client.get(f"/admin/{modelo}/", {"q": "9001"})
+    assert r.status_code == 200

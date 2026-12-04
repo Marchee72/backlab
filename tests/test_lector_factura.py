@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from cobranza.lectores.factura_txt import RenglonFactura, leer_factura_txt
+from cobranza.lectores.factura_txt import leer_factura_txt
 from core.errores import ArchivoInvalido
 from tests.conftest import leer_asset
 
@@ -53,3 +53,11 @@ def test_anio_anterior():
 def test_archivo_invalido():
     with pytest.raises(ArchivoInvalido):
         leer_factura_txt(b"cualquier cosa")
+
+
+@pytest.mark.parametrize("codigo", ["09A3", "123", "12345", ""])
+def test_codigo_que_no_es_de_4_digitos(codigo):
+    base = leer_asset("facturas/112901713.TXT").decode("latin-1").splitlines()
+    base[13] = f"000*28/10*1*2*{codigo}-ACTO BIOQUIMICO   4243.23"
+    with pytest.raises(ArchivoInvalido, match="línea 14"):
+        leer_factura_txt("\n".join(base).encode("latin-1"))

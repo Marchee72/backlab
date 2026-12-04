@@ -67,13 +67,15 @@ def leer_factura_txt(contenido: bytes) -> FacturaLeida:
     cargo = _buscar(r"A C/AFILIADO\s*:\s*([\d,]+\.\d\d)\s+A C/ MUTUAL\s+([\d,]+\.\d\d)", texto, "los montos a cargo del pie")
 
     renglones = []
-    for linea in texto.splitlines():
+    for n, linea in enumerate(texto.splitlines(), 1):
         if not re.match(r"\d{3}\*", linea):
             continue
         try:
             _, dm, orden, afiliado, resto = linea.split("*", 4)
             dia, m = (int(x) for x in dm.split("/"))
             codigo, _, tras = resto.partition("-")
+            if not re.fullmatch(r"\d{4}", codigo.strip()):
+                raise ArchivoInvalido(f"No es una factura del CTB válida: en la línea {n} el código de la práctica no tiene 4 dígitos.")
             fecha = date(periodo.year - (m > periodo.month), m, dia)
             renglones.append(RenglonFactura(
                 fecha, orden.strip(), afiliado.strip(), codigo.strip(),

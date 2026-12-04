@@ -128,10 +128,12 @@ def _filas(factura):
     """Diferencias PRECIO abiertas agrupadas por (código, U.B. implícita a 4 decimales)."""
     difs = (Diferencia.objects.filter(factura=factura, tipo="PRECIO").exclude(estado="RESUELTA")
             .select_related("prestacion").order_by("prestacion__codigo", "prestacion__fecha", "prestacion__renglon"))
-    filas = {}
+    filas, valores = {}, {}
     for d in difs:
         p = d.prestacion
-        valor = valor_ub(factura.obra_social, p.fecha)
+        if p.fecha not in valores:  # una consulta por fecha, no por renglón
+            valores[p.fecha] = valor_ub(factura.obra_social, p.fecha)
+        valor = valores[p.fecha]
         impl = (p.importe / valor).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP) if valor else None
         f = filas.setdefault((p.codigo, impl), {
             "codigo": p.codigo, "descripcion": p.descripcion, "cantidad": 0, "ub_esperada": p.ub_esperada,

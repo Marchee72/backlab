@@ -111,7 +111,7 @@ td { padding: 8px; border-bottom: 1px solid var(--renglon); }
 
 /* avisos, subida y vista previa */
 .mensaje {
-  background: color-mix(in srgb, var(--cobrado) 7%, var(--papel)); border: 1px solid color-mix(in srgb, var(--cobrado) 35%, var(--papel));
+  background: var(--renglon); border: 1px solid var(--regla);  /* neutro: el verde es solo para lo cobrado */
   padding: 8px 12px; margin: 0 0 16px;
 }
 .mensaje.error { background: color-mix(in srgb, var(--vencido) 7%, var(--papel)); border-color: color-mix(in srgb, var(--vencido) 35%, var(--papel)); }
@@ -121,7 +121,7 @@ td { padding: 8px; border-bottom: 1px solid var(--renglon); }
 .tarjeta h2 { margin: 0 0 4px; font-size: 18px; }
 .acciones { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 12px; }
 .enlace { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accion); text-decoration: underline; cursor: pointer; }
-.aviso { color: var(--sello); font-weight: 600; }
+.aviso { color: var(--noche); font-weight: 600; }  /* tinta: el violeta es solo para sellos y plazos */
 .lista-sobria { margin: 6px 0; padding-left: 18px; }
 
 /* facturas */

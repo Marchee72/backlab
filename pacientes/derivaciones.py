@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.conf import settings
 
 from control.registro import cerrar_obsoletas, registrar
+from core.templatetags.formatos import pesos
 from precios.turner import nomenclador_vigente
 
 from .models import PacientePresentado
@@ -51,7 +52,7 @@ def controlar_derivacion(d) -> None:
             monto = d.importe_sin_iva - item.precio
             if abs(monto) > settings.BACKLAB_TOLERANCIA:
                 registrar(clave, "DERIVACION_PRECIO",
-                          f"Derivación {d.documento}: se pagó {d.importe_sin_iva} sin IVA y el nomenclador dice {item.precio}{nota}.",
+                          f"Derivación {d.documento}: se pagó {pesos(d.importe_sin_iva)} sin IVA y el nomenclador dice {pesos(item.precio)}{nota}.",
                           monto, derivacion=d, fecha_limite_reclamo=limite)
             else:
                 cerrar_obsoletas(f"DERIV:{d.id}:", set())

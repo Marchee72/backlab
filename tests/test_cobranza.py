@@ -189,3 +189,23 @@ def test_fecha_recepcion_no_pisa_el_limite_de_las_diferencias_del_recibo(admin_c
     admin_client.post(reverse("cobranza:factura_datos", args=[f.pk]), {"fecha_recepcion": "2026-11-10", "observaciones": ""})
     pct.refresh_from_db(); tot.refresh_from_db()
     assert pct.fecha_limite_reclamo == date(2027, 1, 29) and tot.fecha_limite_reclamo == date(2027, 1, 9)
+
+
+def test_detalle_de_factura_consultas_acotadas(admin_client, os_prueba):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from cobranza.models import Prestacion
+    f = _factura(os_prueba, "1000")
+
+    def agregar(desde, hasta):
+        for i in range(desde, hasta):
+            p = Prestacion.objects.create(factura=f, renglon=i, fecha=date(2026, 10, 2 + i % 2), orden="1", afiliado="1",
+                                          codigo="0001", descripcion="d", importe=D("10"))
+            Diferencia.objects.create(clave=f"PRECIO:{f.id}:{i}:", tipo="PRECIO", descripcion="d", factura=f, prestacion=p)
+    agregar(0, 2)
+    with CaptureQueriesContext(connection) as pocas:
+        admin_client.get(reverse("cobranza:factura", args=[f.pk]))
+    agregar(2, 12)
+    with CaptureQueriesContext(connection) as muchas:
+        admin_client.get(reverse("cobranza:factura", args=[f.pk]))
+    assert len(muchas) == len(pocas)  # una consulta de valor U.B. por fecha, no por renglón

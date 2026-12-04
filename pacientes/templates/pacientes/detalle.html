@@ -18,7 +18,7 @@
     <td>{% if c.estado == "ENCONTRADO" %}<b class="cobrado">Encontrado</b>
         {% elif c.estado == "MANUAL" %}<b class="cobrado">Orden a mano</b>
         {% elif c.estado == "NO_ENCONTRADO" %}<b class="vencido">No encontrado</b>
-        {% elif c.estado == "PROBABLE" %}<span class="sello">Probable</span><br><span class="nota">En varias facturas: elegí la orden a mano</span>
+        {% elif c.estado == "PROBABLE" %}<b>Probable</b><br><span class="nota">En varias facturas: elegí la orden a mano</span>
         {% else %}<b>Sin autorización</b>{% endif %}</td>
     <td>{% if c.factura %}<a href="{% url 'cobranza:factura' c.factura.pk %}">{{ c.factura.numero }}</a>{% endif %}</td>
     <td class="derecha">{{ c.prestaciones|length }}</td>

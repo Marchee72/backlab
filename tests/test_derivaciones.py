@@ -262,3 +262,11 @@ def test_costo_por_paciente_agrupa_por_nombre_normalizado(os_prueba):
     r = _login().get(reverse("pacientes:derivaciones"))
     primera = r.context["derivaciones"][0].paciente.nombre  # la lista va de la más nueva a la más vieja
     assert r.context["por_paciente"] == [(primera, Decimal("150.00"))] and primera == "nandu jose"
+
+
+def test_diferencia_de_derivacion_con_montos_en_pesos(os_prueba):
+    from core.templatetags.formatos import pesos
+    precio = _precio_urocultivo()
+    d = _deriv(precio + 5, _paciente(os_prueba))
+    desc = Diferencia.objects.get(clave=f"DERIV:{d.id}:").descripcion
+    assert f"se pagó {pesos(precio + 5)} sin IVA y el nomenclador dice {pesos(precio)}" in desc

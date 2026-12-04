@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from core.errores import ArchivoInvalido
 from core.models import ArchivoSubido
+from core.utiles import entero, mes as _mes
 from precios.models import ObraSocial, VersionNBU
 
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -59,7 +60,7 @@ def vista_previa(request):
 
 
 def _ids(request):
-    return [int(i) for i in request.POST.getlist("archivo") + request.GET.getlist("archivo") if i.isdigit()]
+    return [n for i in request.POST.getlist("archivo") + request.GET.getlist("archivo") if (n := entero(i)) is not None]
 
 
 def _previa(request, ids, errores=()):
@@ -75,7 +76,7 @@ def _previa(request, ids, errores=()):
 
 @require_POST
 def crear_obra_social(request):
-    a = ArchivoSubido.objects.filter(pk=request.POST.get("crear", "0") or 0, tipo=ArchivoSubido.FACTURA).first()
+    a = ArchivoSubido.objects.filter(pk=entero(request.POST.get("crear")) or 0, tipo=ArchivoSubido.FACTURA).first()
     if a:
         try:
             leida = vista_previa_factura(bytes(a.contenido)).leida
@@ -148,13 +149,6 @@ def _fila(request, factura, codigo):
         if ub and f["ub_implicita"] is not None and f["ub_implicita"] == Decimal(ub):
             return f
     return filas[0] if filas and not ub else None
-
-
-def _mes(texto):
-    try:
-        return datetime.strptime(texto, "%Y-%m").date()
-    except ValueError:
-        return None
 
 
 def facturas(request):

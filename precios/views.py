@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from core.errores import ArchivoInvalido
 from core.models import ArchivoSubido
+from core.utiles import entero
 
 from pacientes.derivaciones import normalizar
 
@@ -48,8 +49,7 @@ def _previa(request, archivo, previa):
 
 @require_POST
 def confirmar_turner(request):
-    pk = request.POST.get("archivo", "")
-    a = ArchivoSubido.objects.filter(pk=pk if pk.isdigit() else 0, tipo=ArchivoSubido.TURNER).first()
+    a = ArchivoSubido.objects.filter(pk=entero(request.POST.get("archivo")) or 0, tipo=ArchivoSubido.TURNER).first()
     if a is None:
         messages.error(request, "No se encontró el archivo; subilo de nuevo.")
         return redirect("precios:subir_turner")

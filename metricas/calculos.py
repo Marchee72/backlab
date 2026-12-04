@@ -4,7 +4,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, replace
 import calendar
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db.models import Q
@@ -13,6 +13,7 @@ from django.utils import timezone
 from cobranza.estados import COBRO, estado_de
 from cobranza.models import Factura, Prestacion
 from control.models import Diferencia
+from core.utiles import mes as _mes
 from pacientes.cruce import construir_indice, cruzar
 from pacientes.models import PacientePresentado
 from precios.models import ObraSocial
@@ -22,11 +23,6 @@ from precios.turner import costos_turner
 CERO = Decimal(0)
 
 
-def _mes(texto):
-    try:
-        return datetime.strptime(texto, "%Y-%m").date()
-    except ValueError:
-        return None
 
 
 def periodo_de(g):

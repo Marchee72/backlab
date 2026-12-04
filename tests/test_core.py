@@ -70,3 +70,30 @@ def test_iniciales_en_el_membrete(admin_client, db):
     c.nombre = "Laboratorio MB"
     c.save()
     assert 'aria-hidden="true">MB</span>' in admin_client.get("/").content.decode()
+
+
+@pytest.mark.parametrize("texto,esperado", [("12", 12), ("0", 0), ("²", None), ("abc", None), ("", None), (None, None),
+                                            ("-1", None), (" 1", None), ("1" * 19, None)])
+def test_entero(texto, esperado):
+    from core.utiles import entero
+    assert entero(texto) == esperado
+
+
+@pytest.mark.parametrize("raro", ["²", "abc", "9999-12", "0-1", "0000-01", "0001-01", "9998-12", "99999999999999999999-1"])
+def test_ids_y_meses_raros_no_dan_500(admin_client, os_prueba, raro):
+    from django.urls import reverse
+    from pacientes.models import Derivacion, Presentacion
+    pres = Presentacion.objects.create(fecha="2026-11-30")
+    d = Derivacion.objects.create(laboratorio="OTRO", analisis="a", importe=1, documento="D", fecha="2026-11-30")
+    gets = [(reverse("cobranza:facturas"), {"desde": raro, "hasta": raro}), (reverse("cobranza:vista_previa"), {"archivo": raro}),
+            (reverse("metricas:resumen"), {"mes": raro}), (reverse("metricas:resumen"), {"desde": raro}),
+            (reverse("inicio"), {"mes": raro}), (reverse("pacientes:derivaciones"), {"mes": raro})]
+    posts = [(reverse("cobranza:crear_obra_social"), {"crear": raro, "archivo": raro}),
+             (reverse("cobranza:confirmar"), {"archivo": raro}), (reverse("cobranza:confirmar_recibo"), {"archivo": raro}),
+             (reverse("pacientes:agregar", args=[pres.pk]), {"obra_social": raro, "nombre": "N"}),
+             (reverse("pacientes:asignar_derivacion", args=[d.pk]), {"paciente_id": raro}),
+             (reverse("precios:confirmar_turner"), {"archivo": raro})]
+    for url, datos in gets:
+        assert admin_client.get(url, datos).status_code in (200, 302), url
+    for url, datos in posts:
+        assert admin_client.post(url, datos).status_code in (200, 302), url

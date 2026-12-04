@@ -9,6 +9,7 @@ from openpyxl.utils.datetime import from_excel
 
 from cobranza.estados import parsear_importe
 from cobranza.models import Factura, Movimiento
+from core.utiles import faltan_en_bd
 from pacientes.models import PacientePresentado, Presentacion
 from precios.models import ObraSocial, VersionNBU
 
@@ -98,11 +99,6 @@ class Command(BaseCommand):
     def ignorar(self, hoja, fila, motivo):
         self.ignoradas.append((hoja, fila, motivo))
 
-    def faltan_en_bd(self, qs, vistas, clave):
-        """La N-ésima fila repetida de la corrida se crea solo si en la base hay menos de N: idempotente sin perder filas."""
-        vistas[clave] = vistas.get(clave, 0) + 1
-        return qs.count() < vistas[clave]
-
     # --- facturas ---
     def obra_social(self, codigo_txt, grupo):
         m = re.match(r"\s*(\d+)\s*(.*)$", str(codigo_txt or ""))
@@ -151,7 +147,7 @@ class Command(BaseCommand):
             if existente is None:
                 raise ValueError(f"reajuste sin factura {numero}")
             ya = existente.movimientos.filter(tipo="REAJUSTE", importe=cancelado, nota=obs)
-            if self.faltan_en_bd(ya, self.vistos, (existente.pk, cancelado, obs)):
+            if faltan_en_bd(ya, self.vistos, (existente.pk, cancelado, obs)):
                 Movimiento.objects.create(
                     factura=existente, tipo="REAJUSTE", importe=cancelado, nota=obs, remito=numero,
                     profesional_codigo=prof, os_codigo=existente.obra_social.codigo,
@@ -230,7 +226,7 @@ class Command(BaseCommand):
             raise ValueError("sin paciente")
         aut = str(r[2]).strip()[:40] if r[2] is not None else ""
         ya = PacientePresentado.objects.filter(presentacion=pres, obra_social=obra, nombre=nombre[:120], autorizacion=aut)
-        if self.faltan_en_bd(ya, vistos, (pres.pk, obra.pk, nombre, aut)):
+        if faltan_en_bd(ya, vistos, (pres.pk, obra.pk, nombre, aut)):
             PacientePresentado.objects.create(
                 presentacion=pres, obra_social=obra, nombre=nombre[:120], autorizacion=aut,
                 total_presentado=monto(r[3] if isinstance(r[3], (int, float)) else None),

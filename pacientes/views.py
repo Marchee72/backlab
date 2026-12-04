@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from cobranza.estados import parsear_importe
+from core.utiles import entero, mes as mes_de
 from precios.models import ObraSocial
 
 from .cruce import cerrar_presentacion, construir_indice, cruzar
@@ -53,7 +54,7 @@ def detalle(request, pk):
 def agregar(request, pk):
     pres = get_object_or_404(Presentacion, pk=pk)
     p = request.POST
-    os_ = ObraSocial.objects.filter(pk=p.get("obra_social") or 0).first()
+    os_ = ObraSocial.objects.filter(pk=entero(p.get("obra_social")) or 0).first()
     total = None
     try:
         if p.get("total", "").strip():
@@ -108,10 +109,9 @@ def derivaciones(request):
     g = request.GET
     qs = Derivacion.objects.select_related("paciente")
     mes = g.get("mes", "")
-    try:
-        y, m = (int(x) for x in mes.split("-"))
-        qs = qs.filter(fecha__year=y, fecha__month=m)
-    except ValueError:
+    if d := mes_de(mes):
+        qs = qs.filter(fecha__year=d.year, fecha__month=d.month)
+    else:
         mes = ""
     lab = g.get("laboratorio") if g.get("laboratorio") in dict(Derivacion.LABORATORIOS) else ""
     if lab:
@@ -159,8 +159,8 @@ def cargar_derivaciones(request):
 @require_POST
 def asignar_derivacion(request, pk):
     d = get_object_or_404(Derivacion, pk=pk)
-    pid = request.POST.get("paciente_id", "")
-    p = PacientePresentado.objects.filter(pk=pid).first() if pid.isdigit() else None
+    pid = entero(request.POST.get("paciente_id"))
+    p = PacientePresentado.objects.filter(pk=pid).first() if pid is not None else None
     if p is None:
         messages.error(request, "Elegí un paciente de la lista.")
     else:

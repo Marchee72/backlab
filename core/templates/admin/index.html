@@ -1,0 +1,35 @@
+{% extends "admin/base_site.html" %}
+{% load log %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block content_title %}<div class="encabezado">
+  <h1 class="titulo-grande">Configuración</h1>
+  {% if user.has_usable_password %}<p><a class="boton linea" href="{% url 'admin:password_change' %}">Cambiar mi contraseña</a></p>{% endif %}
+</div>{% endblock %}
+{% block content %}
+<div class="ajustes">
+  {% for app in app_list %}
+  <section class="caja" aria-labelledby="app-{{ app.app_label }}">
+    <h2 id="app-{{ app.app_label }}">{{ app.name }}</h2>
+    <ul>
+      {% for m in app.models %}
+      <li>{% if m.admin_url %}<a class="ajuste" href="{{ m.admin_url }}">{{ m.name }}</a>{% else %}<span class="ajuste">{{ m.name }}</span>{% endif %}
+        {% if m.add_url %}<a class="accion" href="{{ m.add_url }}" aria-label="Agregar en {{ m.name }}">Agregar</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% empty %}<p>No tenés permiso para ver ni cambiar nada.</p>
+  {% endfor %}
+  {% get_admin_log 8 as cambios for_user user %}
+  {% if cambios %}
+  <section class="caja" aria-labelledby="cambios-titulo">
+    <h2 id="cambios-titulo">Mis últimos cambios</h2>
+    <ul>
+      {% for c in cambios %}
+      <li>{% if c.is_deletion or not c.get_admin_url %}<span class="ajuste">{{ c.object_repr }}</span>{% else %}<a class="ajuste" href="{{ c.get_admin_url }}">{{ c.object_repr }}</a>{% endif %}
+        <small class="nota">{% if c.is_addition %}agregado{% elif c.is_deletion %}borrado{% else %}cambiado{% endif %} el {{ c.action_time|date:"d/m" }}</small></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

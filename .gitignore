@@ -6,3 +6,7 @@ staticfiles/
 # datos reales de pacientes y facturación (Ley 25.326): se leen del disco, nunca se versionan
 assets/
 media/
+.pytest_cache/
+.impeccable/hook.cache.json
+.playwright-mcp/
+.impeccable/review/

@@ -1,0 +1,65 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block tabla %}
+{% if r.aproximado %}<p class="nota" style="margin-bottom:12px">≈ Incluye costos aproximados: son prestaciones anteriores al primer nomenclador Turner cargado.</p>{% endif %}
+<div class="kpi-band">
+  <div class="kpi-card">
+    <span class="etiqueta">Facturado</span>
+    <span class="cifra-kpi">{{ r.facturado|pesos }}</span>
+    <p class="nota">{{ r.con_costo }} con costo · {{ r.sin_costo }} sin costo</p>
+  </div>
+  <div class="kpi-card">
+    <span class="etiqueta">Costo{% if r.aproximado %} ≈{% endif %}</span>
+    <span class="cifra-kpi">{% if r.aproximado %}≈ {% endif %}{{ r.costo|pesos }}</span>
+    <p class="nota">{{ r.analisis_que_pierden }} análisis con pérdida</p>
+  </div>
+  <div class="kpi-card">
+    <span class="etiqueta">Ganancia{% if r.aproximado %} ≈{% endif %}</span>
+    <span class="cifra-kpi{% if r.ganancia is not None and r.ganancia < 0 %} vencido{% elif r.ganancia is not None %} cobrado{% endif %}">{% if r.aproximado %}≈ {% endif %}{{ r.ganancia|pesos }}</span>
+    <p class="nota">Margen global {% if r.aproximado %}≈ {% endif %}{{ r.margen|porcentaje }}</p>
+  </div>
+  <div class="kpi-card">
+    <span class="etiqueta">Cobrado</span>
+    <span class="cifra-kpi cobrado">{{ r.cobrado|pesos }}</span>
+    <p class="nota">Saldo {{ r.saldo_pendiente|pesos }} · {{ r.diferencias_pendientes }} dif.</p>
+  </div>
+</div>
+
+{% if g_comp or g_cob %}
+<div class="grid-graficos">
+  {% if g_comp %}
+  <div class="grafico-caja">
+    <div class="grafico-tope"><h2>Resultado del período</h2></div>
+    <p class="nota">Comparación entre facturado, costo, ganancia y cobranza.</p>
+    <div class="grafico"><canvas data-grafico="barras" data-datos="datos-resumen-comp" role="img" aria-label="Facturado, costo, ganancia, cobrado y saldo pendiente del período."></canvas></div>
+    {{ g_comp|json_script:"datos-resumen-comp" }}
+  </div>
+  {% endif %}
+  {% if g_cob %}
+  <div class="grafico-caja">
+    <div class="grafico-tope"><h2>Estado de cobranza</h2></div>
+    <p class="nota">Proporción entre lo ya cobrado y el saldo pendiente.</p>
+    <div class="grafico"><canvas data-grafico="dona" data-datos="datos-resumen-cob" role="img" aria-label="Proporción cobrado vs saldo pendiente."></canvas></div>
+    {{ g_cob|json_script:"datos-resumen-cob" }}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="tabla-scroll">
+<table data-titulo="Detalle numérico">
+  <tbody>
+  <tr><th scope="row">Prestaciones con costo</th><td class="derecha">{{ r.con_costo }}</td></tr>
+  <tr><th scope="row">Prestaciones sin costo</th><td class="derecha">{{ r.sin_costo }}</td></tr>
+  <tr><th scope="row">Facturado</th><td class="derecha">{{ r.facturado|pesos }}</td></tr>
+  <tr><th scope="row">Facturado con costo</th><td class="derecha">{{ r.facturado_con_costo|pesos }}</td></tr>
+  <tr><th scope="row">Facturado sin costo</th><td class="derecha">{{ r.facturado_sin_costo|pesos }}</td></tr>
+  <tr><th scope="row">Costo{% if r.aproximado %} ≈{% endif %}</th><td class="derecha">{% if r.aproximado %}≈ {% endif %}{{ r.costo|pesos }}</td></tr>
+  <tr><th scope="row">Análisis que pierden{% if r.aproximado %} ≈{% endif %}</th><td class="derecha">{% if r.aproximado %}≈ {% endif %}{{ r.analisis_que_pierden }}</td></tr>
+  <tr><th scope="row">Cobrado</th><td class="derecha cobrado">{{ r.cobrado|pesos }}</td></tr>
+  <tr><th scope="row">Saldo pendiente</th><td class="derecha">{{ r.saldo_pendiente|pesos }}</td></tr>
+  <tr><th scope="row">Diferencias pendientes</th><td class="derecha">{{ r.diferencias_pendientes }}</td></tr>
+  </tbody>
+</table>
+</div>
+{% endblock %}

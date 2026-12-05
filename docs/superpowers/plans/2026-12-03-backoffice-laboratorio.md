@@ -25,6 +25,7 @@
 - Subir dos veces el mismo archivo no duplica nada.
 - Identidad de factura = `(numero, profesional_codigo)`. Identidad de recibo = `(fecha, profesional_codigo)`.
 - Ninguna diferencia detectada se borra sola: si deja de detectarse pasa a RESUELTA con nota automática.
+- Toda clave de diferencia termina en `:` (ej. `TOTAL:{id}:`), y `cerrar_obsoletas` solo acepta prefijos que terminan en `:` (evita que `TOTAL:1` cierre `TOTAL:12`).
 - Los datos de pacientes son sensibles: nunca se loguean ni se envían a servicios externos.
 - **Mundo visual "Recetario"** (elegido por el usuario; brief y contrato de dirección en `.impeccable/surfaces/core-templates-core-inicio-html.md`, boceto `.impeccable/mocks/decision/assigned-r1.html`): membrete azul noche `#14243B` con logo y nombre configurables y menú con conteos; fondo `#FBFCFE`; tinta `#14243B`; renglones `#E4ECF4`/`#C9D6E3`; violeta de sello `#5B3FA8` solo para estado que cambió y fecha límite de reclamo; verde `#0F6E4E` cobrado; rojo `#B3261E` vencido/pérdida; azul de acción `#1E5BB8` solo en lo clickeable; Public Sans con `font-variant-numeric: tabular-nums`; jerarquía por escala (una cifra grande por bloque). Todas las pantallas usan estos tokens desde `backlab.css`; ninguna trae su propia paleta. Contraste AA. Toda tarea con UI lee `PRODUCT.md` y ese brief antes de maquetar.
 - El producto se llama **backlab**. Nombre y logo del laboratorio son configurables (`core.ConfiguracionLaboratorio`, Task 1); nunca hard-codeados.
@@ -275,12 +276,12 @@ def test_avalian():
     assert (f.profesional_codigo, f.profesional_nombre) == ("1129", "BERNAT YACO")
     assert (f.total, f.cant_ordenes, f.cant_prestaciones) == (Decimal("208625.45"), 2, 25)
     assert (f.a_cargo_afiliado, f.a_cargo_mutual) == (Decimal("0.00"), Decimal("208625.45"))
-    assert f.renglones[0] == RenglonFactura(date(2026,10,27), "001043758526", "047522312 00", "0001", "ACTO BIOQUIMICO", Decimal("4243.23"))
+    assert f.renglones[0] == RenglonFactura(date(2026,10,27), "012345678901", "012345678 00", "0001", "ACTO BIOQUIMICO", Decimal("4243.23"))
 
 def test_medife_prefijo_distinto():
     f = leer_factura_txt(leer_asset("facturas/112938400.TXT"))
     assert (f.numero, len(f.renglones), f.total) == ("70631", 11, Decimal("51130.30"))
-    assert (f.renglones[0].orden, f.renglones[0].afiliado) == ("44912711", "306180021010")
+    assert (f.renglones[0].orden, f.renglones[0].afiliado) == ("12345678", "123456789012")
 
 def test_pami_fechas_de_meses_anteriores():
     f = leer_factura_txt(leer_asset("facturas/112960000.TXT"))
@@ -337,7 +338,7 @@ Contenido (spec §8):
 ```python
 @pytest.mark.parametrize("archivo,cierran,total", [
     ("112901713", 25, 25), ("112905800", 20, 21), ("112913000", 34, 34), ("112920000", 12, 12),
-    ("112938400", 11, 11), ("112952000", 25, 25), ("112988000", 17, 17), ("112960000", 500, 774)])
+    ("112938400", 11, 11), ("112952000", 25, 25), ("112988000", 17, 17), ("112960000", 502, 774)])
 def test_verificacion_contra_facturas_de_octubre(db, archivo, cierran, total):
     f = leer_factura_txt(leer_asset(f"facturas/{archivo}.TXT"))
     os_ = ObraSocial.objects.get(codigo=f.os_codigo)
@@ -375,9 +376,9 @@ def test_es_idempotente(db):
   - `cobranza.cargas.recalcular_factura(factura: Factura) -> None` — completa `ub_esperada`/`importe_esperado` de cada prestación y registra diferencias con claves:
     - `PRECIO:{factura.id}:{renglon}` si `|importe − esperado| > tolerancia`; monto = `importe − esperado`; descripción exacta: `"{codigo} {descripcion}: facturado {pesos(importe)}, esperado {pesos(esperado)}. U.B. implícita {ub_implicita} (esperada {ub_esperada})"` con U.B. en formato `4,00` (`importe / valor_ub`, 2 decimales).
     - `SIN_PRECIO:{factura.id}:{renglon}` si esperado es `None`.
-    - `TOTAL:{factura.id}` si suma ≠ total, cantidad de renglones ≠ `cant_prestaciones` u órdenes distintas ≠ `cant_ordenes`.
+    - `TOTAL:{factura.id}:` si suma ≠ total, cantidad de renglones ≠ `cant_prestaciones` u órdenes distintas ≠ `cant_ordenes`.
     - `DUP:{factura.id}:{fecha}:{afiliado}:{codigo}` por cada grupo repetido; monto = importes repetidos.
-    - `fecha_limite_reclamo = factura.fecha_recepcion + 60 días`. Cierra obsoletas con prefijos `PRECIO:{id}:`, `SIN_PRECIO:{id}:`, `TOTAL:{id}`, `DUP:{id}:`.
+    - `fecha_limite_reclamo = factura.fecha_recepcion + 60 días`. Cierra obsoletas con prefijos `PRECIO:{id}:`, `SIN_PRECIO:{id}:`, `TOTAL:{id}:`, `DUP:{id}:`.
   - Vistas: `cobranza:subir` (form con uno o varios archivos `.TXT`) → `cobranza:vista_previa` (por cada archivo: obra social, número, total, controles, renglones que no cierran, aviso de reemplazo; botón Confirmar) → `cobranza:confirmar` → redirige al detalle de la factura (Task 11; mientras tanto, a la lista). Obra social desconocida: la vista previa ofrece crearla (código y nombre del archivo, versión 2016, sin valores) antes de confirmar. `fecha_recepcion` = fecha de subida.
 
 - [ ] **Step 1: Tests que fallan** (`tests/test_control_registro.py`):
@@ -409,9 +410,9 @@ def test_carga_iapos_marca_vdrl(db):
 def test_pami_duplicado_cd4(db):
     f = cargar_factura(subir("facturas/112960000.TXT"))
     d = f.diferencias.get(tipo="DUPLICADO")
-    assert d.monto == Decimal("17250.00") and "13463897" in d.clave
-    assert f.diferencias.filter(tipo="PRECIO").count() == 262
-    assert f.diferencias.filter(tipo="SIN_PRECIO").count() == 12
+    assert d.monto == Decimal("17250.00") and "87654321" in d.clave
+    assert f.diferencias.filter(tipo="PRECIO").count() == 264
+    assert f.diferencias.filter(tipo="SIN_PRECIO").count() == 8
 
 def test_no_duplica_al_subir_dos_veces(db):
     cargar_factura(subir("facturas/112952000.TXT"))
@@ -545,9 +546,9 @@ def test_pdf_que_no_es_recibo():
   - `cargar_recibos(archivo: ArchivoSubido, reemplazar: bool = False) -> list[Recibo]` — atómico; reemplazar borra y recrea los movimientos de ese recibo. Busca la factura por `(remito, profesional_codigo)`.
   - `vincular_movimientos_pendientes(factura: Factura) -> int` — llamada al final de `cargar_factura`: asigna movimientos sin factura con mismo remito y profesional.
   - Diferencias (claves):
-    - `PCT:{movimiento.id}` si hay porcentaje y `|liquidado − total × % / 100| > tolerancia`; monto = diferencia.
-    - `REMITO:{movimiento.id}` si no hay factura; se cierra sola al vincularse.
-    - `DED:{recibo.id}:{i}` si la deducción tiene % y `|importe − subtotal × % / 100| > tolerancia`; `NETO:{recibo.id}` si `subtotal − total_retenciones ≠ neto` o la suma de deducciones ≠ total_retenciones.
+    - `PCT:{movimiento.id}:` si hay porcentaje y `|liquidado − total × % / 100| > tolerancia`; monto = diferencia.
+    - `REMITO:{movimiento.id}:` si no hay factura; se cierra sola al vincularse.
+    - `DED:{recibo.id}:{i}` si la deducción tiene % y `|importe − subtotal × % / 100| > tolerancia`; `NETO:{recibo.id}:` si `subtotal − total_retenciones ≠ neto` o la suma de deducciones ≠ total_retenciones.
   - Vistas `cobranza:subir_recibo` → vista previa (renglones con factura encontrada o no, controles) → confirmar.
 
 - [ ] **Step 1: Tests que fallan:**
@@ -672,18 +673,18 @@ def test_acto_bioquimico_sin_costo(db):  # "0001" → SIN_COSTO
 - Consumes: `Prestacion`, `estado_de`, `registrar`.
 - Produces:
   - `Presentacion(fecha: date, nota, cerrada: bool=False)`; `PacientePresentado(presentacion FK, obra_social FK, nombre, autorizacion: str blank, atendio: choices YACO|CANDE blank=True, notas, orden_manual: str blank, total_presentado: Decimal null)`.
-  - `cruzar(p: PacientePresentado) -> Cruce` (dataclass `estado: "ENCONTRADO"|"PROBABLE"|"NO_ENCONTRADO"|"SIN_AUTORIZACION"|"MANUAL"`, `prestaciones: list[Prestacion]`, `factura: Factura | None`, `liquidado: Decimal`, `cobrado: Decimal`, `pendiente: Decimal`). Calculado al vuelo (no se guarda). Normalización: solo dígitos, sin ceros a la izquierda. `orden_manual` → MANUAL. Regla `IGUAL`: orden == autorización; regla `ULTIMOS6`: orden == últimos 6 dígitos de la autorización (OSPAC: `C2026228567` ↔ `000000228567`). Si no hay igualdad, PROBABLE cuando alguna orden de la misma obra social termina en los últimos 6 dígitos de la autorización. `cobrado = liquidado × porcentaje_cobrado` de su factura.
-  - `cerrar_presentacion(pres: Presentacion) -> int` — marca `cerrada` y registra `PACIENTE:{p.id}` (PACIENTE_NO_ENCONTRADO) por cada no encontrado; devuelve cuántos.
+  - `cruzar(p: PacientePresentado) -> Cruce` (dataclass `estado: "ENCONTRADO"|"PROBABLE"|"NO_ENCONTRADO"|"SIN_AUTORIZACION"|"MANUAL"`, `prestaciones: list[Prestacion]`, `factura: Factura | None`, `liquidado: Decimal`, `cobrado: Decimal`, `pendiente: Decimal`). Calculado al vuelo (no se guarda). Normalización: solo dígitos, sin ceros a la izquierda. `orden_manual` → MANUAL. Regla `IGUAL`: orden == autorización; regla `ULTIMOS6`: orden == últimos 6 dígitos de la autorización (OSPAC: `C2026654321` ↔ `000000654321`). Si no hay igualdad, PROBABLE cuando alguna orden de la misma obra social termina en los últimos 6 dígitos de la autorización. `cobrado = liquidado × porcentaje_cobrado` de su factura.
+  - `cerrar_presentacion(pres: Presentacion) -> int` — marca `cerrada` y registra `PACIENTE:{p.id}:` (PACIENTE_NO_ENCONTRADO) por cada no encontrado; devuelve cuántos.
   - Vistas: lista de presentaciones; detalle con tabla obra social, paciente, autorización, atendió, notas, resultado, factura, prestaciones, liquidado, cobrado, pendiente, diferencia vs presentado; carga de pacientes por formulario o **pegando filas de una planilla** (columnas separadas por tab: obra social (grupo o código), paciente, autorización, atendió, notas; una vista previa marca filas con obra social desconocida); botón "Cerrar presentación"; asignar orden a mano.
 
 - [ ] **Step 1: Tests que fallan:**
 
 ```python
-def test_cruce_igual(db):  # IAPOS 70615 cargada; autorización "6971246" → ENCONTRADO, liquidado = suma de sus prestaciones
-def test_cruce_ospac_ultimos6(db):  # OSPAC 70599 cargada; "C2026228567" → ENCONTRADO
-def test_no_encontrado_y_cierre(db):  # autorización 6947694 sin factura → NO_ENCONTRADO; cerrar_presentacion → 1 diferencia
+def test_cruce_igual(db):  # IAPOS 70615 cargada; autorización "1234567" → ENCONTRADO, liquidado = suma de sus prestaciones
+def test_cruce_ospac_ultimos6(db):  # OSPAC 70599 cargada; "C2026654321" → ENCONTRADO
+def test_no_encontrado_y_cierre(db):  # autorización 7654321 sin factura → NO_ENCONTRADO; cerrar_presentacion → 1 diferencia
 def test_cobrado_por_paciente(db):  # tras recibo: cobrado = liquidado × 0.95
-def test_pegar_desde_planilla(admin_client):  # "PAMI\tSAL STELLA MARIS\t6950151\tCande\turo positivo" → 1 paciente, atendio CANDE
+def test_pegar_desde_planilla(admin_client):  # "PAMI\tPACIENTE DE PRUEBA\t1112223\tCande\turo positivo" → 1 paciente, atendio CANDE
 ```
 
 - [ ] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** → PASS.
@@ -702,7 +703,7 @@ def test_pegar_desde_planilla(admin_client):  # "PAMI\tSAL STELLA MARIS\t6950151
 - Consumes: `ItemTurner`, nomenclador vigente, `registrar`.
 - Produces:
   - `Derivacion(paciente FK null, laboratorio: choices TURNER|CIBIC|OTRO, analisis, codigo_turner: blank, importe: Decimal, incluye_iva: bool, documento: str, fecha: date)`; propiedad `importe_sin_iva = importe / (1 + BACKLAB_IVA)` si `incluye_iva`, redondeado a 2.
-  - `controlar_derivacion(d: Derivacion) -> None` — `DERIV:{d.id}` (DERIVACION_PRECIO) si es TURNER con `codigo_turner` y `|importe_sin_iva − precio vigente a d.fecha| > tolerancia`; `DERIVSINPAC:{d.id}` (DERIVACION_SIN_PACIENTE) si `paciente` es nulo. Se llama al guardar.
+  - `controlar_derivacion(d: Derivacion) -> None` — `DERIV:{d.id}:` (DERIVACION_PRECIO) si es TURNER con `codigo_turner` y `|importe_sin_iva − precio vigente a d.fecha| > tolerancia`; `DERIVSINPAC:{d.id}:` (DERIVACION_SIN_PACIENTE) si `paciente` es nulo. Se llama al guardar.
   - Vista: carga manual por documento (laboratorio, documento, fecha, filas de paciente + análisis + código Turner + importe + incluye IVA); el paciente se elige entre los presentados (búsqueda por nombre sin tildes ni puntuación). Listado con costo por paciente y por mes.
 
 - [ ] **Step 1: Tests que fallan:** `test_precio_turner_correcto_sin_diferencia` (Urocultivo módulo, código del nomenclador, importe = precio), `test_precio_distinto_genera_diferencia`, `test_iva_se_descuenta` (importe 121, incluye IVA → 100), `test_sin_paciente_genera_diferencia`.

@@ -124,7 +124,7 @@ Formato de texto fijo. Datos a leer:
 
 - Encabezado: hoja nro, **período** (ej. `OCTUBRE 2026`), **nro de factura** (ej. `70621`), **obra social** (código y nombre, ej. `1713 AVALIAN ON LINE GRAVADO`), profesional (`PROF.1129 BERNAT YACO`).
 - **Identidad de la factura = nro de factura + profesional.** El CTB usa el mismo número de factura por obra social y mes para todos los profesionales, con una hoja por profesional; Yaco y Cande pueden tener la misma factura con montos distintos (ej. 70614 PAMI: $3.548.350 en la hoja de Yaco, $1.281.375 en la otra). El profesional se lee del archivo; no se carga a mano ni condiciona nada más: métricas, saldos y cruces son siempre del laboratorio.
-- Renglones: `000*27/10*001043758526   *047522312 00*0001-ACTO BIOQUIMICO   4243.23` → **fecha** (dd/mm, el año sale del período: si el mes es posterior al del período, es del año anterior), **nro de orden**, **nro de afiliado**, **código** (4 dígitos), descripción, **importe**.
+- Renglones: `000*27/10*012345678901   *012345678 00*0001-ACTO BIOQUIMICO   4243.23` → **fecha** (dd/mm, el año sale del período: si el mes es posterior al del período, es del año anterior), **nro de orden**, **nro de afiliado**, **código** (4 dígitos), descripción, **importe**.
 - Pie: total U. Gastos, total U. Bioquím., **total aranceles**, **cantidad de órdenes**, **cantidad de prestaciones**, a cargo afiliado, a cargo mutual.
 
 Controles al cargar:
@@ -257,7 +257,7 @@ Obras sociales que aparecen en las facturas, con la versión de NBU indicada por
 | 20000 | UNR | 2012 | 1.412,00 | Peroxidasa tiroidea (668315) = 11,25 U.B.; Vitamina D (669913) = 34,6875 U.B. (no existen en 2012; valores tomados de la factura) | 10/12 sin excepciones |
 | 38400 | Medife | 2016 | 1.381,90 | — | 11/11 |
 | 52000 | Mutual Federada | 2016 | 1.446,00 | — | 25/25 |
-| 60000 | PAMI | 2016 | 700 (hasta jul-26), 750 (desde ago-26) | Las que surjan del asistente al cargar la factura de octubre | Con 2016: 500/774 cierran, 262 no cierran (29 códigos, ej. hepatograma 5, orina completa 2,5, TSH 7), 12 sin U.B. (Con 2012: 570; con 2023: 311. Ninguna versión cierra entera: PAMI tiene esquema propio.) |
+| 60000 | PAMI | 2016 | 700 (hasta jul-26), 750 (desde ago-26) | Las que surjan del asistente al cargar la factura de octubre | Con 2016: 502/774 cierran, 264 no cierran (ej. CD4 661015 facturado a 23 U.B. contra 35 del NBU), 8 sin U.B. (verificado con el lector del sistema; un cálculo manual previo daba 500/262/12) (Con 2012: 570; con 2023: 311. Ninguna versión cierra entera: PAMI tiene esquema propio.) |
 | 88000 | Sancor | 2023 | 1.389,84 | — | 17/17 |
 
 - Más la obra social **PARTICULAR** (valor U.B. a cargar por el laboratorio).

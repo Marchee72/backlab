@@ -1,0 +1,46 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block exportar %}<a class="boton linea" href="?{{ qs_export }}&tabla=analisis">Exportar análisis</a> <a class="boton linea" href="?{{ qs_export }}&tabla=prestaciones">Exportar prestaciones</a>{% endblock %}
+{% block tabla %}
+{% if g_per %}
+<div class="grid-graficos uno">
+  <div class="grafico-caja">
+    <div class="grafico-tope"><h2>Análisis con mayor pérdida ($)</h2></div>
+    <p class="nota">Ordenados por pérdida acumulada. Tocá una barra para filtrar el detalle debajo.</p>
+    <div class="grafico alto"><canvas data-grafico="barras" data-datos="datos-perdidas" role="img" aria-label="Análisis con mayor pérdida económica en el período."></canvas></div>
+    {{ g_per|json_script:"datos-perdidas" }}
+  </div>
+</div>
+{% endif %}
+<h2>Análisis que pierden</h2>
+{% if analisis %}
+<div class="tabla-scroll">
+<table data-tabla="perdidas-analisis" data-col-filtro="0">
+  <thead><tr><th>Código</th><th>Descripción</th><th class="derecha">Cant.</th><th class="derecha">Facturado</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th></tr></thead>
+  <tbody>
+  {% for a in analisis %}
+  <tr><td>{{ a.codigo }}</td><td>{{ a.descripcion }}</td><td class="derecha">{{ a.cantidad }}</td><td class="derecha">{{ a.facturado_total|pesos }}</td>
+    <td class="derecha">{% if a.aproximado %}≈ {% endif %}{{ a.costo_total|pesos }}</td>
+    <td class="derecha vencido">{% if a.aproximado %}≈ {% endif %}{{ a.ganancia_total|pesos }}</td>
+    <td class="derecha">{{ a.margen|pill_margen:a.aproximado }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">Ningún análisis pierde en este período.</p>{% endif %}
+<h2>Prestaciones con pérdida</h2>
+{% if prestaciones %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Factura</th><th>Obra social</th><th>Fecha</th><th>Código</th><th>Descripción</th><th class="derecha">Facturado</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th></tr></thead>
+  <tbody>
+  {% for f in prestaciones %}
+  <tr><td>{{ f.factura }}</td><td>{{ f.grupo_os }}</td><td>{{ f.fecha|date:"d/m/Y" }}</td><td>{{ f.codigo }}</td><td>{{ f.descripcion }}</td>
+    <td class="derecha">{{ f.facturado|pesos }}</td><td class="derecha">{% if f.aproximado %}≈ {% endif %}{{ f.costo|pesos }}</td>
+    <td class="derecha vencido">{% if f.aproximado %}≈ {% endif %}{{ f.ganancia|pesos }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">Ninguna prestación pierde en este período.</p>{% endif %}
+{% endblock %}

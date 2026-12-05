@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Facturas{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <h1 class="titulo-grande">Facturas</h1>
+  <p><a class="boton" href="{% url 'cobranza:subir' %}" data-abrir="subir-facturas">Subir facturas</a>
+  <a class="boton suave" href="{% url 'cobranza:subir_recibo' %}" data-abrir="subir-recibos">Subir recibos</a></p>
+</div>
+<form class="filtros" method="get">
+  {% if f.estado %}<input type="hidden" name="estado" value="{{ f.estado }}" data-estado-actual>{% endif %}
+  <div class="pills-rapidos" role="group" aria-label="Estado">
+    <button type="submit" name="estado" value=""{% if not f.estado %} class="activo"{% endif %}>Todas</button>
+    {% for k, v in estados.items %}
+    <button type="submit" name="estado" value="{{ k }}"{% if f.estado == k %} class="activo"{% endif %}>{{ v }}</button>
+    {% endfor %}
+  </div>
+  <button class="btn-popover" type="button" popovertarget="pop-filtros-facturas">Filtros{% if n_filtros %} <span class="cuenta-filtros">{{ n_filtros }}</span>{% endif %}</button>
+  <div id="pop-filtros-facturas" class="pop-filtros" popover>
+    <div class="pop-tope">
+      <h3>Filtrar facturas</h3>
+      <button class="accion" type="button" popovertarget="pop-filtros-facturas" popovertargetaction="hide">Cerrar</button>
+    </div>
+    <div class="pop-cuerpo">
+      <label>Período desde <input type="month" name="desde" value="{{ f.desde }}"></label>
+      <label>Hasta <input type="month" name="hasta" value="{{ f.hasta }}"></label>
+      <label>Obra social <select name="grupo"><option value="">Todas</option>
+        {% for g in grupos %}<option value="{{ g }}"{% if f.grupo == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
+      <div class="pop-pie">
+        <a class="accion" href="{% url 'cobranza:facturas' %}">Limpiar</a>
+        <button class="boton" type="submit">Aplicar</button>
+      </div>
+    </div>
+  </div>
+  {% if n_filtros %}
+  <div class="chips-activos">
+    {% if f.desde %}<span class="chip-filtro">Desde: {{ f.desde }}</span>{% endif %}
+    {% if f.hasta %}<span class="chip-filtro">Hasta: {{ f.hasta }}</span>{% endif %}
+    {% if f.grupo %}<span class="chip-filtro">Obra social: {{ f.grupo }}</span>{% endif %}
+    <a class="accion" href="{% url 'cobranza:facturas' %}">Limpiar</a>
+  </div>
+  {% endif %}
+</form>
+{% if filas %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Período</th><th>Obra social</th><th>Número</th><th class="derecha">Total</th><th class="derecha">Cobrado</th><th class="derecha">Saldo</th><th class="derecha">% cobrado</th><th class="derecha">Días</th><th>Estado</th><th>Observaciones</th></tr></thead>
+  <tbody>
+  {% for fac, e in filas %}
+  <tr{% if e.vieja %} class="vieja"{% endif %}>
+    <td>{{ fac.periodo|date:"m/Y" }}</td><td>{{ fac.obra_social.nombre }}</td>
+    <td><a href="{% url 'cobranza:factura' fac.pk %}">{{ fac.numero }}</a></td>
+    <td class="derecha">{{ fac.total|pesos }}</td><td class="derecha">{{ e.cobrado|pesos }}</td><td class="derecha">{{ e.saldo|pesos }}</td>
+    <td class="derecha"><span class="chip cifra {% if e.vieja %}vencida-p{% elif e.estado == 'COBRADA' %}completo{% elif e.estado == 'PARCIAL' %}parcial{% else %}neutro{% endif %}">{% widthratio e.cobrado fac.total 100 %} %</span></td><td class="derecha">{{ e.dias }}</td>
+    <td class="sin-corte"><span class="chip {% if e.estado == 'COBRADA' %}completo{% elif e.estado == 'PARCIAL' %}parcial{% else %}neutro{% endif %}">{{ e.etiqueta }}</span>{% if e.vieja %} <span class="chip vencida-p">Vieja</span>{% endif %}</td><td>{{ fac.observaciones|truncatechars:60 }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><th colspan="3">Totales</th><th class="derecha">{{ totales.total|pesos }}</th><th class="derecha">{{ totales.cobrado|pesos }}</th><th class="derecha">{{ totales.saldo|pesos }}</th><th colspan="4"></th></tr></tfoot>
+</table>
+</div>
+{% else %}<p class="nota">No hay facturas con estos filtros.</p>{% endif %}
+{% include "cobranza/_ventanas_subir.html" %}
+{% endblock %}

@@ -1,0 +1,2 @@
+{% url 'cobranza:subir' as destino %}{% include "core/_ventana_subir.html" with ventana="subir-facturas" titulo="Subir facturas" accion=destino id="v-facturas" name="archivos" accept=".txt,.TXT" multiple=True foco=True ayuda="Archivos .TXT del CTB, uno o varios" %}
+{% url 'cobranza:subir_recibo' as destino %}{% include "core/_ventana_subir.html" with ventana="subir-recibos" titulo="Subir recibos" accion=destino id="v-recibos" name="archivos" accept=".pdf,application/pdf" multiple=True foco=True ayuda="PDF de recibos de honorarios del CTB, uno o varios" %}

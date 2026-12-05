@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}Subir recibos{% endblock %}
+{% block contenido %}
+<div class="angosta">
+<h1 class="titulo-grande">Subir recibos</h1>
+{% for e in errores %}<p class="mensaje error" role="alert">{{ e }}</p>{% endfor %}
+<div class="caja">{% url 'cobranza:subir_recibo' as destino %}{% include "core/_subir.html" with accion=destino id="archivos" name="archivos" accept=".pdf,application/pdf" multiple=True ayuda="PDF de recibos de honorarios del CTB, uno o varios" %}</div>
+<p class="acciones"><a class="boton linea" href="{% url 'cobranza:facturas' %}">Ver las facturas cargadas</a></p>
+</div>
+{% endblock %}

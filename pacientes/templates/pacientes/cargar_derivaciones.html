@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Cargar derivaciones{% endblock %}
+{% block volver %}{% url 'pacientes:derivaciones' as destino %}{% include "core/_volver.html" %}{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Cargar derivaciones</h1>
+<form class="filtros" method="get">
+  <label>Buscar paciente presentado <input type="search" name="q" value="{{ q }}" placeholder="Nombre, sin tildes ni puntos"></label>
+  <button class="boton" type="submit">Buscar</button>
+  {% if q %}<a class="accion" href="{% url 'pacientes:cargar_derivaciones' %}">Limpiar</a>{% endif %}
+  <span class="nota" style="margin-left:auto">{{ n_pacientes }} pacientes para elegir{% if not q %} (los más recientes){% endif %}.</span>
+</form>
+<form class="caja documento" method="post" action="?q={{ q|urlencode }}">{% csrf_token %}
+  {{ doc.non_field_errors }}
+  <div class="campos tres">{% for f in doc %}<label>{{ f.label }} {{ f }}{{ f.errors }}</label>{% endfor %}</div>
+  {{ filas.management_form }}{{ filas.non_form_errors }}
+  <div class="tabla-scroll"><table data-filas-progresivas>
+    <thead><tr><th>Paciente</th><th>Análisis</th><th>Código Turner</th><th>Importe</th><th>Incluye IVA</th></tr></thead>
+    <tbody>{% for f in filas %}<tr>
+      <td data-nombre="Paciente">{{ f.paciente }}{{ f.paciente.errors }}</td><td data-nombre="Análisis">{{ f.analisis }}{{ f.analisis.errors }}</td><td data-nombre="Código Turner">{{ f.codigo_turner }}</td>
+      <td data-nombre="Importe"><input type="text" name="{{ f.importe.html_name }}" value="{{ f.importe.value|default:'' }}" inputmode="decimal" placeholder="1.234,56" aria-label="Importe">{{ f.importe.errors }}</td>
+      <td data-nombre="Incluye IVA">{{ f.incluye_iva }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="pie">
+    <button class="boton" type="submit">Guardar documento</button>
+    <button class="boton suave" type="button" data-agregar-fila>+ Agregar renglón</button>
+    <span class="nota">Las filas vacías no se guardan.</span>
+  </div>
+</form>
+{% endblock %}

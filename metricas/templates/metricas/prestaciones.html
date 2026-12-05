@@ -1,0 +1,42 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block filtros %}
+  <label>Obra social <select name="grupo"><option value="">Todas</option>
+    {% for g in grupos %}<option value="{{ g }}"{% if get.grupo == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
+  <label>Código <input type="text" name="codigo" value="{{ get.codigo }}" maxlength="4" size="6" placeholder="Ej: 0475"></label>
+{% endblock %}
+{% block tabla %}
+{% if filas %}
+{% if g_prest %}
+<div class="grid-graficos uno">
+  <div class="grafico-caja">
+    <div class="grafico-tope">
+      <h2>Prestaciones filtradas por obra social</h2>
+      <div class="seg-switch" data-switch-para="cv-prest" role="group" aria-label="Métrica">
+        <button type="button" class="activo" data-modo="0">Ganancia $</button>
+        <button type="button" data-modo="1">Facturado $</button>
+      </div>
+    </div>
+    <p class="nota">Tocá una barra para filtrar al instante los {{ filas|length }} renglones debajo.</p>
+    <div class="grafico"><canvas id="cv-prest" data-grafico="barras" data-datos="datos-prest" role="img" aria-label="Ganancia y facturación por obra social de las prestaciones filtradas."></canvas></div>
+    {{ g_prest|json_script:"datos-prest" }}
+  </div>
+</div>
+{% endif %}
+<div class="tabla-scroll">
+<table data-tabla="prestaciones" data-col-filtro="1" data-titulo="{{ filas|length }} prestaciones">
+  <thead><tr><th>Factura</th><th>Obra social</th><th>Fecha</th><th>Código</th><th>Descripción</th><th class="derecha">Facturado</th><th class="derecha">Esperado</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th></tr></thead>
+  <tbody>
+  {% for f in filas %}
+  <tr><td>{{ f.factura }}</td><td>{{ f.grupo_os }}</td><td>{{ f.fecha|date:"d/m/Y" }}</td><td>{{ f.codigo }}</td><td>{{ f.descripcion }}</td>
+    <td class="derecha">{{ f.facturado|pesos }}</td><td class="derecha">{{ f.esperado|pesos }}</td>
+    <td class="derecha">{% if f.aproximado %}≈ {% endif %}{{ f.costo|pesos }}</td>
+    <td class="derecha{% if f.ganancia is not None and f.ganancia < 0 %} vencido{% endif %}">{% if f.aproximado %}≈ {% endif %}{{ f.ganancia|pesos }}</td>
+    <td class="derecha">{{ f.margen|pill_margen:f.aproximado }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="nota">{{ filas|length }} renglones. ≈ marca costos aproximados.</p>
+{% else %}<p class="nota">No hay prestaciones con estos filtros.</p>{% endif %}
+{% endblock %}

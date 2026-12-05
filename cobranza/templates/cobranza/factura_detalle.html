@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Factura {{ factura.numero }}{% endblock %}
+{% block volver %}{% url 'cobranza:facturas' as destino %}{% include "core/_volver.html" %}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <h1 class="titulo-grande">Factura {{ factura.numero }}</h1>
+  <p><button class="boton" type="button" data-abrir="nuevo-movimiento">Cargar movimiento</button>
+  <button class="boton suave" type="button" data-abrir="datos-factura">Editar datos</button></p>
+</div>
+<p class="nota">{{ factura.obra_social.nombre }} · {{ factura.profesional_nombre }} · período {{ factura.periodo|date:"m/Y" }}</p>
+<p class="cifra-media">{{ factura.total|pesos }}</p>
+<p>
+  <span class="chip {% if estado.estado == 'COBRADA' %}completo{% elif estado.estado == 'PARCIAL' %}parcial{% else %}neutro{% endif %}">{{ estado.etiqueta }}</span>{% if estado.vieja %} <span class="chip vencida-p">Vieja ({{ estado.dias }} días)</span>{% endif %}
+  · cobrado <span class="cobrado">{{ estado.cobrado|pesos }}</span>
+  {% if estado.debitado %}· debitado {{ estado.debitado|pesos }}{% endif %}
+  · saldo <b>{{ estado.saldo|pesos }}</b>
+</p>
+<p class="nota">Recibida el {{ factura.fecha_recepcion|date:"d/m/Y" }}{% if factura.observaciones %} · {{ factura.observaciones }}{% endif %}</p>
+
+<h2 class="etiqueta">Movimientos</h2>
+{% if movimientos %}
+<div class="tabla-scroll"><table>
+  <thead><tr><th>Fecha</th><th>Tipo</th><th class="derecha">Importe</th><th>Remito</th><th>Nota</th><th>Cargado por</th></tr></thead>
+  <tbody>{% for m in movimientos %}<tr><td>{{ m.fecha|date:"d/m/Y" }}</td><td>{{ m.tipo }}</td><td class="derecha">{{ m.importe|pesos }}</td><td>{{ m.remito }}</td><td>{{ m.nota|default:m.concepto }}</td><td>{{ m.creado_por.get_username|default:"recibo" }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="nota">Todavía no hay movimientos.</p>{% endif %}
+
+<dialog class="ventana" id="nuevo-movimiento" aria-labelledby="nuevo-movimiento-titulo">
+  <div class="ventana-tope"><h2 id="nuevo-movimiento-titulo">Cargar movimiento</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+  <div class="ventana-cuerpo">
+  <p class="nota">Factura {{ factura.numero }} · saldo {{ estado.saldo|pesos }}</p>
+  <form class="campos" method="post" action="{% url 'cobranza:movimiento' factura.pk %}">{% csrf_token %}
+    <label>Tipo <select name="tipo" autofocus>{% for t in tipos %}<option>{{ t }}</option>{% endfor %}</select></label>
+    <label>Fecha <input type="date" name="fecha" required></label>
+    <label class="entero">Importe <input type="text" name="importe" inputmode="decimal" placeholder="1.234,56" required></label>
+    <label class="entero">Nota (obligatoria) <input type="text" name="nota" required maxlength="200" placeholder="De dónde sale el movimiento"></label>
+    <div class="pie entero"><button class="boton" type="submit">Cargar movimiento</button></div>
+  </form>
+  </div>
+</dialog>
+
+<dialog class="ventana" id="datos-factura" aria-labelledby="datos-factura-titulo">
+  <div class="ventana-tope"><h2 id="datos-factura-titulo">Datos de la factura</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+  <div class="ventana-cuerpo">
+  <form class="campos" method="post" action="{% url 'cobranza:factura_datos' factura.pk %}">{% csrf_token %}
+    <label class="entero">Fecha de recepción <input type="date" name="fecha_recepcion" value="{{ factura.fecha_recepcion|date:'Y-m-d' }}" required autofocus></label>
+    <label class="entero">Observaciones <textarea name="observaciones" rows="4">{{ factura.observaciones }}</textarea></label>
+    <div class="pie entero"><button class="boton" type="submit">Guardar</button></div>
+  </form>
+  </div>
+</dialog>
+
+<h2 class="etiqueta">Renglones que no cierran</h2>
+{% if grupos %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Código</th><th>Descripción</th><th class="derecha">Cant.</th><th class="derecha">U.B. esperada</th><th class="derecha">U.B. implícita</th><th>Acción</th></tr></thead>
+  <tbody>
+  {% for g in grupos %}{% with k=forloop.counter %}
+  <tr>
+    <td>{{ g.codigo }}</td><td>{{ g.descripcion }}{% if g.nota %}<br><span class="nota">{{ g.nota }}</span>{% endif %}</td>
+    <td class="derecha">{{ g.cantidad }}</td>
+    <td class="derecha">{{ g.ub_esperada|default_if_none:"—" }}</td>
+    <td class="derecha">{{ g.ub_implicita|floatformat:4|default:"—" }}</td>
+    <td><div class="botones">
+      <form method="post" action="{% url 'cobranza:crear_excepcion' factura.pk g.codigo %}">{% csrf_token %}{% if g.ub_implicita is not None %}<input type="hidden" name="ub" value="{{ g.ub_implicita|stringformat:"s" }}">{% endif %}
+        <button class="accion" type="submit">Crear excepción</button></form>
+      <button class="accion" type="button" data-abrir="error-ctb-{{ k }}">Es error del CTB</button>
+      <dialog class="ventana" id="error-ctb-{{ k }}" aria-labelledby="error-ctb-{{ k }}-titulo">
+        <div class="ventana-tope"><h2 id="error-ctb-{{ k }}-titulo">Código {{ g.codigo }}: error del CTB</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+        <div class="ventana-cuerpo">
+        <p class="nota">{{ g.descripcion }}</p>
+        <form class="campos" method="post" action="{% url 'cobranza:error_ctb' factura.pk g.codigo %}">{% csrf_token %}{% if g.ub_implicita is not None %}<input type="hidden" name="ub" value="{{ g.ub_implicita|stringformat:"s" }}">{% endif %}
+          <label class="entero">Nota <input type="text" name="nota" required maxlength="200" autofocus></label>
+          <div class="pie entero"><button class="boton" type="submit">Marcar error del CTB</button></div>
+        </form>
+        </div>
+      </dialog>
+    </div></td>
+  </tr>
+  {% endwith %}{% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="cobrado">Todos los renglones cierran con el precio esperado.</p>{% endif %}
+
+<h2 class="etiqueta">Prestaciones</h2>
+<div class="tabla-scroll"><table>
+  <thead><tr><th>Renglón</th><th>Fecha</th><th>Código</th><th>Descripción</th><th class="derecha">Importe</th><th class="derecha">Esperado</th><th class="derecha">Diferencia</th></tr></thead>
+  <tbody>{% for p in prestaciones %}<tr><td>{{ p.renglon }}</td><td>{{ p.fecha|date:"d/m/Y" }}</td><td>{{ p.codigo }}</td><td>{{ p.descripcion }}</td><td class="derecha">{{ p.importe|pesos }}</td><td class="derecha">{{ p.importe_esperado|pesos }}</td><td class="derecha">{% if p.importe_esperado is not None %}{{ p.diferencia|pesos }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

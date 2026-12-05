@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}Nomenclador Turner{% endblock %}
+{% block contenido %}
+<div class="angosta">
+<h1 class="titulo-grande">Nomenclador Turner</h1>
+<p class="nota">Antes de guardar, la vista previa muestra qué cambió respecto del anterior.</p>
+{% for e in errores %}<p class="mensaje error" role="alert">{{ e }}</p>{% endfor %}
+<div class="caja">{% url 'precios:subir_turner' as destino %}{% include "core/_subir.html" with accion=destino id="archivo" name="archivo" accept=".pdf,application/pdf" ayuda="PDF «Nomenclador / Aranceles» del laboratorio de derivación" %}</div>
+</div>
+{% endblock %}

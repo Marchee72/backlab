@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Presentación {{ pres.fecha|date:"d/m/Y" }}{% endblock %}
+{% block volver %}{% url 'pacientes:lista' as destino %}{% include "core/_volver.html" %}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <h1 class="titulo-grande">Presentación del {{ pres.fecha|date:"d/m/Y" }}</h1>
+  <div class="botones">
+    <button class="boton" type="button" data-abrir="agregar-paciente">Agregar paciente</button>
+    <button class="boton suave" type="button" data-abrir="pegar-filas">Pegar de una planilla</button>
+    <form method="post" action="{% url 'pacientes:cerrar' pres.pk %}">{% csrf_token %}
+      <button class="boton suave" type="submit">{% if pres.cerrada %}Volver a cruzar{% else %}Cerrar presentación{% endif %}</button></form>
+  </div>
+</div>
+<p class="nota">{{ pres.nota }}{% if pres.cerrada %} · Cerrada{% endif %}</p>
+{% if filas %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Obra social</th><th>Paciente</th><th>Autorización</th><th>Atendió</th><th>Notas</th><th>Resultado</th><th>Factura</th><th class="derecha">Prestaciones</th><th class="derecha">Liquidado</th><th class="derecha">Cobrado</th><th class="derecha">Pendiente</th><th class="derecha">Dif. vs presentado</th><th>Orden a mano</th></tr></thead>
+  <tbody>
+  {% for p, c, dif in filas %}
+  <tr>
+    <td>{{ p.obra_social.nombre }}</td><td>{{ p.nombre }}</td><td>{{ p.autorizacion }}</td><td>{{ p.get_atendio_display }}</td><td>{{ p.notas }}</td>
+    <td>{% if c.estado == "ENCONTRADO" %}<span class="chip completo">Encontrado</span>
+        {% elif c.estado == "MANUAL" %}<span class="chip completo">Orden a mano</span>
+        {% elif c.estado == "NO_ENCONTRADO" %}<span class="chip vencida-p">No encontrado</span>
+        {% elif c.estado == "PROBABLE" %}<span class="chip parcial">Probable</span><br><span class="nota">En varias facturas: elegí la orden a mano</span>
+        {% else %}<span class="chip neutro">Sin autorización</span>{% endif %}</td>
+    <td>{% if c.factura %}<a href="{% url 'cobranza:factura' c.factura.pk %}">{{ c.factura.numero }}</a>{% endif %}</td>
+    <td class="derecha">{{ c.prestaciones|length }}</td>
+    <td class="derecha">{% if c.factura %}{{ c.liquidado|pesos }}{% endif %}</td>
+    <td class="derecha">{% if c.factura %}<span class="cobrado">{{ c.cobrado|pesos }}</span>{% endif %}</td>
+    <td class="derecha">{% if c.factura %}{{ c.pendiente|pesos }}{% endif %}</td>
+    <td class="derecha">{% if dif is not None %}{{ dif|pesos }}{% endif %}</td>
+    <td class="sin-corte">{% if p.orden_manual %}{{ p.orden_manual }} {% endif %}<button class="accion" type="button" data-abrir="orden-a-mano" data-accion="{% url 'pacientes:orden' p.pk %}" data-de="{{ p.nombre }} · {{ p.obra_social.nombre }}" data-campo-orden_manual="{{ p.orden_manual }}">{% if p.orden_manual %}Editar{% else %}Cargar<span class="oculto"> orden a mano</span>{% endif %}</button></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="nota">Todavía no hay pacientes en esta presentación.</p>{% endif %}
+
+<dialog class="ventana" id="agregar-paciente" aria-labelledby="agregar-paciente-titulo">
+  <div class="ventana-tope"><h2 id="agregar-paciente-titulo">Agregar un paciente</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+  <div class="ventana-cuerpo">
+  <form class="campos" method="post" action="{% url 'pacientes:agregar' pres.pk %}">{% csrf_token %}
+    <label class="entero">Obra social <select name="obra_social" required autofocus><option value="">Elegí…</option>{% for o in obras %}<option value="{{ o.pk }}">{{ o.nombre }}</option>{% endfor %}</select></label>
+    <label class="entero">Paciente <input type="text" name="nombre" maxlength="120" required></label>
+    <label>Autorización <input type="text" name="autorizacion" maxlength="40"></label>
+    <label>Atendió <select name="atendio"><option value="">—</option>{% for k, v in atendio %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label>Total presentado <input type="text" name="total" inputmode="decimal" placeholder="1.234,56"></label>
+    <label>Notas <input type="text" name="notas" maxlength="300"></label>
+    <div class="pie entero"><button class="boton" type="submit">Agregar</button></div>
+  </form>
+  </div>
+</dialog>
+
+<dialog class="ventana ancha" id="pegar-filas" aria-labelledby="pegar-filas-titulo">
+  <div class="ventana-tope"><h2 id="pegar-filas-titulo">Pegar filas de una planilla</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+  <div class="ventana-cuerpo">
+  <p class="nota">Columnas separadas por tab: obra social (grupo o código), paciente, autorización, atendió (Yaco o Cande), notas.</p>
+  <form class="campos" method="post" action="{% url 'pacientes:pegar' pres.pk %}">{% csrf_token %}
+    <input type="hidden" name="accion" value="previa">
+    <label class="entero">Filas <textarea name="filas" rows="7" required autofocus data-previa-pegado="previa-pegado-box" placeholder="Obra social&#9;Paciente&#9;Autorización&#9;Atendió&#9;Notas"></textarea></label>
+    <div id="previa-pegado-box" class="pegado-previa entero" hidden>
+      <div class="pegado-previa-tope"><span>Vista rápida</span><span class="nota" data-pegado-cuenta></span></div>
+      <div class="tabla-mini-wrap"><table><thead><tr><th>Obra social</th><th>Paciente</th><th>Autoriz.</th><th>Atendió</th><th>Control</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="pie entero"><button class="boton" type="submit">Ver vista previa</button></div>
+  </form>
+  </div>
+</dialog>
+<dialog class="ventana" id="orden-a-mano" aria-labelledby="orden-a-mano-titulo">
+  <div class="ventana-tope"><h2 id="orden-a-mano-titulo">Orden a mano</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+  <div class="ventana-cuerpo">
+  <p class="nota" data-de></p>
+  <form class="campos" method="post">{% csrf_token %}
+    <label class="entero">N.º de orden <input type="text" name="orden_manual" maxlength="40" autofocus></label>
+    <p class="nota entero">Dejalo vacío para quitarla.</p>
+    <div class="pie entero"><button class="boton" type="submit">Guardar</button></div>
+  </form>
+  </div>
+</dialog>
+{% endblock %}

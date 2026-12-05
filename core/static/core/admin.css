@@ -1,0 +1,110 @@
+/* Configuración: el admin de Django con los colores y las formas de la app. Se carga después de backlab.css. */
+:root, html[data-theme="light"] {
+  --primary: var(--boton); --secondary: var(--tinta); --accent: var(--resalte); --primary-fg: #fff;
+  --body-bg: var(--papel); --body-fg: var(--tinta); --body-quiet-color: var(--tinta-suave); --body-medium-color: var(--tinta-suave); --body-loud-color: var(--tinta);
+  --link-fg: var(--accion); --link-hover-color: var(--tinta); --link-selected-fg: var(--accion);
+  --hairline-color: var(--linea); --border-color: #8A867D; --darkened-bg: var(--papel); --selected-bg: var(--resalte-suave); --selected-row: var(--resalte-suave);
+  --button-bg: var(--boton); --button-hover-bg: var(--accion); --default-button-bg: var(--boton); --default-button-hover-bg: var(--accion);
+  --error-fg: var(--vencido); --delete-button-bg: var(--vencido); --delete-button-hover-bg: var(--vencido);
+  --message-success-bg: var(--resalte-suave); --message-warning-bg: var(--resalte-suave);
+  --font-family-primary: var(--fuente);
+}
+body { font: 15px/1.45 var(--fuente); background: var(--papel); }
+#container { height: auto; min-height: 100%; min-width: 0; }
+.membrete { flex: none; }
+.main > .content { padding: 18px 28px 48px; max-width: 1600px; margin: 0 auto; width: 100%; min-width: 0; }
+body #content { padding: 0; }
+#content h1 { font-size: 32px; font-weight: 800; letter-spacing: -.6px; color: var(--titulo); margin: 0 0 14px; }
+#content h2 { font-size: 19px; font-weight: 700; }
+div.breadcrumbs { background: none; color: var(--tinta-suave); font-size: 13px; padding: 14px 28px 0; max-width: 1600px; margin: 0 auto; }
+div.breadcrumbs a { color: var(--accion); font-weight: 600; }
+
+.atras { max-width: 1600px; margin: 0 auto; padding: 14px 28px 0; width: 100%; }
+.atras + nav div.breadcrumbs { padding-top: 10px; }
+
+/* índice */
+.ajustes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
+#content .ajustes h2 { margin: 0 0 6px; }
+.ajustes ul { margin: 0; padding: 0; }
+.ajustes li { display: flex; align-items: center; gap: 10px; list-style: none; padding: 4px 0; border-top: 1px solid var(--linea); }
+.ajustes .ajuste { flex: 1; padding: 7px 8px; border-radius: 9px; color: var(--tinta); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.ajustes a.ajuste:hover { background: var(--resalte-suave); }
+
+/* cajas y tablas */
+.module { background: #fff; border: 1px solid var(--regla); border-radius: 14px; margin-bottom: 16px; overflow: hidden; }
+fieldset.module { padding: 4px 0 8px; min-width: 0; }
+.module#changelist { background: none; border: 0; overflow: visible; }
+body select { height: auto; padding: 8px 34px 8px 12px; min-height: 38px; border-color: var(--campo-borde); border-radius: 9px; }
+.form-row :is(input:not([type=checkbox], [type=radio], [type=submit], [type=button]), textarea) { max-width: 100%; border-color: var(--campo-borde); border-radius: 9px; padding: 8px 12px; font-size: 14px; }
+.form-row select { max-width: 100%; min-width: 180px; border-color: var(--campo-borde); border-radius: 9px; padding: 8px 34px 8px 12px; font-size: 14px; }
+.form-row :is(div, p) { min-width: 0; }
+.module h2, .module caption, .inline-group h2, .module h3 { background: var(--papel); color: var(--tinta); text-transform: none; font-weight: 700; text-align: left; padding: 12px 18px; border-bottom: 1px solid var(--regla); font-size: 15px; }
+fieldset .fieldset-heading, fieldset .inline-heading, :not(.inline-related) .collapse summary { background: var(--papel); color: var(--tinta); border: 0; }
+.form-row { border-bottom-color: var(--linea); padding: 14px 18px; }
+.form-row:last-child { border-bottom: 0; }
+.aligned label { font-weight: 600; color: var(--tinta); font-size: 13px; padding-top: 8px; }
+.help, p.help, form p.help { color: var(--tinta-suave); font-size: 12px; margin-top: 5px; }
+.inline-group .tabular tr.has_original td { padding-top: 10px; }
+#changelist .results, #change-history { background: #fff; border: 1px solid var(--regla); border-radius: 14px; overflow-x: auto; max-height: min(64vh, 600px); }
+#change-history { display: block; max-width: 100%; }
+#changelist table thead th, #change-history th { position: sticky; top: 0; z-index: 2; background: var(--gris); text-transform: none; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--regla); padding: 11px 10px; }
+#changelist table tbody tr:nth-child(odd), #changelist table tbody tr:nth-child(even) { background: #fff; }
+#changelist table tbody tr:hover td, #changelist table tbody tr:hover th { background: color-mix(in srgb, var(--resalte) 6%, #fff); }
+#result_list tbody th a { font-weight: 700; }
+
+/* buscar, acciones y filtros */
+#changelist-form .actions, #changelist #toolbar, .paginator { background: none; border: 0; }
+#changelist #toolbar { padding: 12px 16px; margin-bottom: 12px; background: var(--tibio); border: 1px solid var(--tibio-borde); border-radius: 14px; box-shadow: none; }
+body #changelist #toolbar form input#searchbar { height: auto; border-radius: 99px; padding: 7px 16px; margin: 0 8px 0 0; font-size: 14px; flex: 0 1 320px; width: 320px; min-width: 0; border-color: var(--campo-borde); }
+#changelist-filter { background: #fff; border: 1px solid var(--regla); border-radius: 14px; margin-left: 16px; overflow: hidden; }
+#changelist-filter h2 { font-size: 15px; background: var(--tibio); color: var(--titulo); border-bottom: 1px solid var(--tibio-borde); padding: 11px 15px; }
+#changelist-filter details > summary { display: block; background: none; color: var(--tinta); border-radius: 0; padding: 6px 15px; font-size: 13px; font-weight: 700; margin: 0; }
+#changelist-filter li { padding: 2px 12px; }
+#changelist-filter li a { border-radius: 99px; padding: 3px 10px; display: inline-block; font-size: 13px; }
+#changelist-filter li a:hover { background: var(--resalte-suave); color: var(--accion); }
+#changelist-filter li.selected { border-left: 0; padding-left: 12px; }
+#changelist-filter li.selected a { background: var(--boton); color: #fff; border-radius: 99px; padding: 3px 11px; display: inline-block; font-weight: 700; }
+.paginator { padding: 10px 4px; font-size: 13px; color: var(--tinta-suave); }
+.paginator a:link, .paginator a:visited { border-radius: 99px; padding: 4px 10px; background: #fff; border: 1px solid var(--regla); color: var(--tinta); font-weight: 600; }
+.paginator a:hover { background: var(--resalte-suave); border-color: var(--boton); color: var(--accion); }
+.paginator .this-page { background: var(--boton); color: #fff; border-radius: 99px; padding: 4px 10px; font-weight: 700; }
+
+/* botones: las mismas pills de la app */
+body input[type=submit], body input[type=button], body .button, body .submit-row input, body #changelist #toolbar form input[type=submit], body .actions .button, body #changelist .actions button {
+  font: 700 14px var(--fuente); height: auto; line-height: 1.45; padding: 8px 18px; border: 0; border-radius: 99px;
+  background: var(--resalte-suave); color: var(--accion); text-transform: none; cursor: pointer;
+}
+input[type=submit]:hover, .button:hover, .submit-row input:hover { background: #FFDDD1; }
+body .submit-row input.default, body input[type=submit].default { background: var(--boton); color: #fff; text-transform: none; }
+body .submit-row input.default:hover, body input[type=submit].default:hover { background: var(--accion); }
+body .actions .button, body #changelist .actions button { padding-block: 6px; }
+.submit-row { background: none; border: 0; padding: 4px 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.submit-row input, .submit-row input.default { margin: 0; }
+body .submit-row a.deletelink, body .submit-row a.closelink { display: inline-block; height: auto; line-height: 1.45; padding: 7px 18px; border-radius: 99px; border: 1px solid currentColor; background: #fff; font-weight: 700; margin: 0; }
+body .submit-row a.deletelink { color: var(--vencido); margin-left: auto; }
+body .submit-row a.deletelink:hover { background: color-mix(in srgb, var(--vencido) 8%, #fff); }
+body .submit-row a.closelink { color: var(--tinta); }
+body .submit-row a.closelink:hover { background: var(--resalte-suave); }
+.object-tools a:link, .object-tools a:visited { background-color: #fff; color: var(--tinta); border: 1px solid #8A867D; border-radius: 99px; text-transform: none; font-size: 13px; font-weight: 700; padding: 7px 16px; }
+.object-tools a.addlink:link, .object-tools a.addlink:visited { background-color: var(--boton); border-color: var(--boton); color: #fff; padding-right: 30px; }
+.object-tools a:hover { background-color: var(--resalte-suave); }
+.object-tools a.addlink:hover { background-color: var(--accion); }
+input[type=file]::file-selector-button { font: inherit; font-weight: 700; margin-right: 12px; padding: 6px 14px; border: 0; border-radius: 99px; background: var(--resalte-suave); color: var(--accion); cursor: pointer; }
+input:not([type=checkbox], [type=radio], [type=hidden], [type=submit], [type=button]):focus, select:focus, textarea:focus { border-color: var(--boton); }
+
+/* avisos */
+ul.messagelist li { background-color: var(--resalte-suave); color: var(--tinta); border-radius: 9px; margin: 0 28px 8px; }
+ul.messagelist li.error { background-color: color-mix(in srgb, var(--vencido) 8%, #fff); }
+.errornote { border-radius: 9px; background: color-mix(in srgb, var(--vencido) 8%, #fff); }
+
+@media (max-width: 767px) {
+  .main > .content { padding: 14px 14px 40px; }
+  body .aligned .form-row > div { width: auto; max-width: 100%; }  /* el admin los mide contra la ventana y se salen de la caja */
+  body .form-row :is(input:not([type=checkbox], [type=radio], [type=file]), textarea) { min-width: 0; max-width: 100%; }
+  body .form-row .flex-container > :is(input:not([type=checkbox], [type=radio], [type=file]), textarea) { flex: 1 1 0; width: 100%; }
+  div.breadcrumbs { padding: 12px 14px 0; }
+  .atras { padding: 12px 14px 0; }
+  ul.messagelist li { margin-inline: 14px; }
+  #changelist-filter { margin-left: 0; }
+  body .submit-row a.deletelink { margin-left: 0; text-align: center; }
+}

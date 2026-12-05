@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Vista previa de pacientes{% endblock %}
+{% block contenido %}
+<h1 class="titulo-grande">Vista previa</h1>
+<p class="nota">{{ validas }} de {{ filas|length }} filas son válidas. Las filas con error no se guardan.</p>
+{% if filas %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Obra social</th><th>Paciente</th><th>Autorización</th><th>Atendió</th><th>Notas</th><th>Control</th></tr></thead>
+  <tbody>{% for f in filas %}
+    <tr><td>{{ f.os_texto }}</td><td>{{ f.nombre }}</td><td>{{ f.autorizacion }}</td><td>{{ f.atendio_texto }}</td><td>{{ f.notas }}</td>
+        <td>{% if f.error %}<b class="vencido">{{ f.error }}</b>{% else %}<span class="chip completo">Válida</span>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+<form method="post" action="{% url 'pacientes:pegar' pres.pk %}">{% csrf_token %}
+  <input type="hidden" name="accion" value="confirmar">
+  <textarea name="filas" hidden>{{ texto }}</textarea>
+  <div class="acciones"><button class="boton" type="submit"{% if not validas %} disabled{% endif %}>Guardar {{ validas }} pacientes</button>
+  <a class="boton linea" href="{% url 'pacientes:detalle' pres.pk %}">Cancelar</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block tabla %}
+{% if filas %}
+{% if g_ana %}
+<div class="grid-graficos uno">
+  <div class="grafico-caja">
+    <div class="grafico-tope">
+      <h2>Top análisis del período</h2>
+      <div class="seg-switch" data-switch-para="cv-ana" role="group" aria-label="Métrica del gráfico">
+        {% for m in g_ana.modos %}
+        <button type="button"{% if forloop.first %} class="activo"{% endif %} data-modo="{{ forloop.counter0 }}">{{ m.etiqueta }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <p class="nota">Tocá una barra para aislar ese análisis en la tabla de abajo. ≈ marca costos aproximados.</p>
+    <div class="grafico alto"><canvas id="cv-ana" data-grafico="barras" data-datos="datos-analisis" role="img" aria-label="Principales análisis por ganancia, facturación y pérdida."></canvas></div>
+    {{ g_ana|json_script:"datos-analisis" }}
+  </div>
+</div>
+{% endif %}
+<div class="tabla-scroll">
+<table data-tabla="analisis" data-col-filtro="0" data-titulo="Todos los análisis">
+  <thead><tr><th>Código</th><th>Descripción</th><th>Turner</th><th>Tipo</th><th class="derecha">Costo unit.</th><th class="derecha">Cant.</th><th class="derecha">Facturado</th><th class="derecha">Fact. prom.</th><th class="derecha">Costo total</th><th class="derecha">Ganancia</th><th class="derecha">Gan. prom.</th><th class="derecha">Margen</th><th class="derecha">Con pérdida</th><th>Resultado</th></tr></thead>
+  <tbody>
+  {% for a in filas %}
+  <tr><td>{{ a.codigo }}</td><td>{{ a.descripcion }}</td><td>{{ a.codigo_turner }}</td><td>{{ a.tipo_costo }}</td>
+    <td class="derecha">{% if a.aproximado %}≈ {% endif %}{{ a.costo_unitario|pesos }}</td><td class="derecha">{{ a.cantidad }}</td>
+    <td class="derecha">{{ a.facturado_total|pesos }}</td><td class="derecha">{{ a.facturado_promedio|pesos }}</td>
+    <td class="derecha">{% if a.aproximado %}≈ {% endif %}{{ a.costo_total|pesos }}</td>
+    <td class="derecha{% if a.resultado == 'PIERDE' %} vencido{% endif %}">{% if a.aproximado %}≈ {% endif %}{{ a.ganancia_total|pesos }}</td>
+    <td class="derecha">{{ a.ganancia_promedio|pesos }}</td>
+    <td class="derecha">{{ a.margen|pill_margen:a.aproximado }}</td><td class="derecha">{{ a.perdidas }}</td>
+    <td><span class="chip {% if a.resultado == 'PIERDE' %}vencida-p{% elif a.resultado == 'GANA' %}completo{% else %}neutro{% endif %}">{{ a.resultado }}</span></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="nota">≈ marca costos aproximados (prestaciones anteriores al primer nomenclador Turner cargado).</p>
+{% else %}<p class="nota">No hay prestaciones en este período.</p>{% endif %}
+{% endblock %}

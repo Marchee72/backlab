@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load formatos %}
+{% block titulo %}Derivaciones{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <h1 class="titulo-grande">Derivaciones</h1>
+  <p><a class="boton" href="{% url 'pacientes:cargar_derivaciones' %}">Cargar documento</a></p>
+</div>
+<p class="nota">Análisis derivados a Turner, CIBIC u otros laboratorios, con el importe sin IVA que se controla contra el nomenclador.</p>
+<form class="filtros" method="get">
+  <label>Mes <input type="month" name="mes" value="{{ mes }}"></label>
+  <label>Laboratorio <select name="laboratorio"><option value="">Todos</option>
+    {% for k, v in laboratorios %}<option value="{{ k }}"{% if lab == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <button class="boton" type="submit">Filtrar</button>
+  {% if mes or lab %}<a class="accion" href="{% url 'pacientes:derivaciones' %}">Limpiar</a>{% endif %}
+</form>
+{% if derivaciones %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha</th><th>Laboratorio</th><th>Documento</th><th>Paciente</th><th>Análisis</th><th>Código</th><th class="derecha">Importe</th><th class="derecha">Sin IVA</th></tr></thead>
+  <tbody>{% for d in derivaciones %}
+  <tr id="d{{ d.pk }}"><td>{{ d.fecha|date:"d/m/Y" }}</td><td>{{ d.get_laboratorio_display }}</td><td>{{ d.documento }}</td>
+    <td>{% if d.paciente %}{{ d.paciente.nombre }}{% else %}
+      <button class="accion" type="button" data-abrir="asignar-paciente" data-accion="{% url 'pacientes:asignar_derivacion' d.pk %}" data-de="{{ d.analisis }} · {{ d.documento }} · {{ d.fecha|date:'d/m/Y' }}" data-campo-paciente_id="">Asignar paciente</button>{% endif %}</td>
+    <td>{{ d.analisis }}</td><td>{{ d.codigo_turner }}</td>
+    <td class="derecha">{{ d.importe|pesos }}{% if d.incluye_iva %}<br><span class="nota">con IVA</span>{% endif %}</td>
+    <td class="derecha">{{ d.importe_sin_iva|pesos }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+<h2 class="etiqueta">Costo por paciente (sin IVA)</h2>
+<div class="tabla-scroll"><table>
+  <thead><tr><th>Paciente</th><th class="derecha">Costo</th></tr></thead>
+  <tbody>{% for nombre, total in por_paciente %}<tr><td>{{ nombre|default:"Sin paciente" }}</td><td class="derecha">{{ total|pesos }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<h2 class="etiqueta">Costo por mes (sin IVA)</h2>
+<div class="tabla-scroll"><table>
+  <thead><tr><th>Mes</th><th class="derecha">Costo</th></tr></thead>
+  <tbody>{% for m, total in por_mes %}<tr><td>{{ m }}</td><td class="derecha">{{ total|pesos }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="nota">No hay derivaciones con estos filtros.</p>{% endif %}
+<dialog class="ventana" id="asignar-paciente" aria-labelledby="asignar-paciente-titulo">
+  <div class="ventana-tope"><h2 id="asignar-paciente-titulo">Asignar paciente</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+  <div class="ventana-cuerpo">
+  <p class="nota" data-de></p>
+  <form class="campos" method="post">{% csrf_token %}
+    <label class="entero">Filtrar lista <input type="search" data-filtrar-select="sel-asignar-paciente" placeholder="Escribí el apellido o nombre…" autocomplete="off"></label>
+    <label class="entero">Paciente <select id="sel-asignar-paciente" name="paciente_id" required autofocus><option value="">Elegí…</option>
+      {% for o in opciones %}<option value="{{ o.pk }}">{{ o.nombre }} ({{ o.presentacion.fecha|date:"d/m/Y" }})</option>{% endfor %}</select></label>
+    <div class="pie entero"><button class="boton" type="submit">Asignar</button></div>
+  </form>
+  <form class="campos" method="get" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--linea)">
+    {% if mes %}<input type="hidden" name="mes" value="{{ mes }}">{% endif %}
+    {% if lab %}<input type="hidden" name="laboratorio" value="{{ lab }}">{% endif %}
+    <label class="entero">¿No aparece en los más recientes? Buscar en presentaciones anteriores
+      <input type="search" name="q" value="{{ q }}" placeholder="Nombre, sin tildes ni puntos"></label>
+    <div class="pie entero"><button class="boton suave" type="submit">Buscar en historial</button></div>
+  </form>
+  </div>
+</dialog>
+{% endblock %}

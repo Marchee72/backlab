@@ -1,0 +1,72 @@
+{% extends "metricas/base_metricas.html" %}
+{% load formatos %}
+{% block filtros %}
+<label>Más pedidos por
+  <select name="criterio"><option value="cantidad"{% if criterio == 'cantidad' %} selected{% endif %}>Cantidad</option><option value="ganancia"{% if criterio == 'ganancia' %} selected{% endif %}>Ganancia</option></select>
+</label>
+{% endblock %}
+{% block exportar %}<a class="boton linea" href="?{{ qs_export }}&tabla=ganancia">Exportar por ganancia</a> <a class="boton linea" href="?{{ qs_export }}&tabla=margen">Exportar por margen</a> <a class="boton linea" href="?{{ qs_export }}&tabla=pedidos">Exportar más pedidos</a>{% endblock %}
+{% block tabla %}
+{% if por_ganancia %}
+{% if g_os or g_ped %}
+<div class="grid-graficos{% if not g_os or not g_ped %} uno{% endif %}">
+  {% if g_os %}
+  <div class="grafico-caja">
+    <div class="grafico-tope">
+      <h2>Top obras sociales</h2>
+      {% if g_os.modos|length > 1 %}
+      <div class="seg-switch" data-switch-para="cv-rank-os" role="group" aria-label="Criterio de ranking">
+        {% for m in g_os.modos %}
+        <button type="button"{% if forloop.first %} class="activo"{% endif %} data-modo="{{ forloop.counter0 }}">{{ m.etiqueta }}</button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <p class="nota">Tocá una barra para filtrar el ranking de abajo.</p>
+    <div class="grafico"><canvas id="cv-rank-os" data-grafico="barras" data-datos="datos-rank-os" role="img" aria-label="Ranking de obras sociales por ganancia y margen."></canvas></div>
+    {{ g_os|json_script:"datos-rank-os" }}
+  </div>
+  {% endif %}
+  {% if g_ped %}
+  <div class="grafico-caja">
+    <div class="grafico-tope"><h2>Top 10 análisis (por {{ criterio }})</h2></div>
+    <p class="nota">Tocá una barra para aislar ese análisis en la tabla de pedidos.</p>
+    <div class="grafico"><canvas data-grafico="barras" data-datos="datos-rank-ped" role="img" aria-label="Análisis más pedidos según el criterio elegido."></canvas></div>
+    {{ g_ped|json_script:"datos-rank-ped" }}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% for titulo_t, filas_t in ordenes %}
+<h2>{{ titulo_t }}</h2>
+<div class="tabla-scroll">
+<table{% if forloop.first %} data-tabla="ranking-os" data-col-filtro="1"{% endif %}>
+  <thead><tr><th>#</th><th>Obra social</th><th class="derecha">Facturado</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th><th class="derecha">U.B. vigente hoy</th></tr></thead>
+  <tbody>
+  {% for o in filas_t %}
+  <tr><td>{{ forloop.counter }}</td><td>{{ o.grupo }}</td><td class="derecha">{{ o.total_facturado|pesos }}</td>
+    <td class="derecha">{% if o.aproximado %}≈ {% endif %}{{ o.costo|pesos }}</td>
+    <td class="derecha{% if o.ganancia < 0 %} vencido{% endif %}">{% if o.aproximado %}≈ {% endif %}{{ o.ganancia|pesos }}</td>
+    <td class="derecha">{{ o.margen|pill_margen:o.aproximado }}</td><td class="derecha">{{ o.valor_ub|pesos }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endfor %}
+<h2>Análisis más pedidos (por {{ criterio }})</h2>
+<div class="tabla-scroll">
+<table data-tabla="ranking-pedidos" data-col-filtro="0">
+  <thead><tr><th>Código</th><th>Descripción</th><th class="derecha">Cant.</th><th class="derecha">Facturado</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th><th>Resultado</th></tr></thead>
+  <tbody>
+  {% for a in pedidos %}
+  <tr><td>{{ a.codigo }}</td><td>{{ a.descripcion }}</td><td class="derecha">{{ a.cantidad }}</td><td class="derecha">{{ a.facturado_total|pesos }}</td>
+    <td class="derecha{% if a.resultado == 'PIERDE' %} vencido{% endif %}">{% if a.aproximado %}≈ {% endif %}{{ a.ganancia_total|pesos }}</td>
+    <td class="derecha">{{ a.margen|pill_margen:a.aproximado }}</td>
+    <td><span class="chip {% if a.resultado == 'PIERDE' %}vencida-p{% elif a.resultado == 'GANA' %}completo{% else %}neutro{% endif %}">{{ a.resultado }}</span></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="nota">El valor U.B. es el vigente hoy, no el de cada prestación. Las obras sociales sin costo calculable van al final del orden por margen. ≈ marca costos aproximados.</p>
+{% else %}<p class="nota">No hay prestaciones en este período.</p>{% endif %}
+{% endblock %}

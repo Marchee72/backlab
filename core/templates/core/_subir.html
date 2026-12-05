@@ -1,0 +1,4 @@
+<form class="subida" method="post" enctype="multipart/form-data" action="{{ accion }}">{% csrf_token %}
+  {% include "core/_archivos.html" %}
+  <div class="pie"><button class="boton" type="submit">Ver vista previa</button><span class="nota">Antes de guardar vas a poder revisar todo.</span></div>
+</form>

@@ -1,175 +1,78 @@
 {% extends "base.html" %}
 {% load formatos static %}
 {% block titulo %}Inicio{% endblock %}
-{% block clase_pagina %} pagina-inicio{% endblock %}
+{% block volver %}{% endblock %}
 {% block contenido %}
 <div class="inicio">
-<section class="receta" aria-labelledby="hoy-titulo">
-  <h1 id="hoy-titulo" class="titulo-grande">Para hacer hoy</h1>
-  <p class="nota fecha">{{ hoy|date:"l d/m/Y"|capfirst }}</p>
-  <details class="hoy" open>
-    <summary>{{ total_indicaciones }} para hacer hoy{% if limite %} · reclamo hasta {{ limite|date:"d/m" }}{% endif %}</summary>
-    <ol class="indicaciones">
-      {% for i in indicaciones %}{% include "core/_indicacion.html" %}{% endfor %}
-    </ol>
-    {% if restantes %}
-    <details class="restantes">
-      <summary>ver las {{ restantes|length }} restantes</summary>
-      <ol class="indicaciones" start="{{ visibles|add:1 }}" style="counter-reset: i {{ visibles }}">
-        {% for i in restantes %}{% include "core/_indicacion.html" %}{% endfor %}
-      </ol>
-    </details>
-    {% endif %}
-    {% if grupos_diferencias %}<p class="bandeja"><a href="{% url 'control:diferencias' %}">Bandeja de diferencias ({{ grupos_diferencias }} grupo{{ grupos_diferencias|pluralize }})</a></p>{% endif %}
-  </details>
-  <div class="firma">
-    {% if grupos_diferencias %}{% if limite %}<span class="sello">Reclamo hasta {{ limite|date:"d/m/Y" }}</span>{% endif %}
-    {% else %}<span class="sello sello-verde">Nada para reclamar</span>{% endif %}
-    {% with c=cambios.0 %}{% if c %}<span class="nota">Último cambio: {{ c.quien }} · {{ c.que }}{% if c.antes == "—" %}: {{ c.despues }}{% else %} {{ c.antes }} → {{ c.despues }}{% endif %} · <a href="{{ c.url_historial }}">historial</a></span>{% endif %}{% endwith %}
+<h1 class="oculto">Inicio</h1>
+<section class="hoja" aria-labelledby="plata-titulo">
+{% if plata %}{% with t=plata.total %}
+  <h2 id="plata-titulo">Facturado</h2>
+  <p class="total">{{ t.facturado|pesos:0 }}</p>
+  <div class="avance" role="img" aria-label="Cobrado {{ t.porcentaje }} % de lo facturado"><i style="width: {{ t.relleno }}%"></i></div>
+  <div class="partes">
+    <div>
+      <span class="nota">Cobrado <span class="pct {{ t.tono }}">{{ t.porcentaje }} %</span></span>
+      <b>{{ t.cobrado|pesos:0 }}</b>
+      {% if plata.ultimo_cobro %}<span class="nota">último cobro {{ plata.ultimo_cobro|date:"d/m/Y" }}</span>{% endif %}
+    </div>
+    {% if t.debitado %}<div><span class="nota">Debitado</span><b>{{ t.debitado|pesos:0 }}</b></div>{% endif %}
+    <div><span class="nota">Falta cobrar</span><b>{{ t.falta|pesos:0 }}</b></div>
   </div>
-</section>
-
-<div class="lado">
-{% if mes %}
-<section class="bloque-mes" aria-labelledby="mes-titulo">
-  <div class="cifras-mes">
-    <div>
-      <h2 class="etiqueta" id="mes-titulo">Cómo va {{ mes|date:"F" }}</h2>
-      <p class="cifra-grande">{{ r.facturado|pesos }}</p>
-      <p class="nota">facturado · <a href="{% url 'cobranza:facturas' %}?{{ qs_periodo }}">{{ facturas_mes }} factura{{ facturas_mes|pluralize }}</a> · {{ prestaciones_mes }} prestaciones</p>
+{% endwith %}
+  <button type="button" class="boton suave abrir" popovertarget="detalle">Ver mes por mes</button>
+  <dialog id="detalle" popover aria-labelledby="detalle-titulo">
+    <div class="tope">
+      <div><h2 id="detalle-titulo">{{ plata.anio_actual }}, mes por mes</h2><p class="nota">Tocá un mes o un año para ver sus facturas</p></div>
+      <button type="button" class="cerrar" popovertarget="detalle" popovertargetaction="hide" autofocus>Cerrar</button>
     </div>
-    <div>
-      <h2 class="etiqueta">Ganancia</h2>
-      <p class="cifra-media{% if r.ganancia < 0 %} vencido{% endif %}">{% if r.aproximado %}≈ {{ r.ganancia|pesos:0 }}{% else %}{{ r.ganancia|pesos }}{% endif %}</p>
-      <p class="nota">margen {% if r.aproximado %}≈ {% endif %}{{ r.margen|porcentaje }}{% if previo and previo.margen is not None %} · {{ previo.mes|date:"b" }}. {{ previo.margen|porcentaje }}{% endif %} · <a href="{% url 'metricas:resumen' %}?{{ qs_periodo }}">métricas</a></p>
-    </div>
-    <div>
-      <h2 class="etiqueta">Nos deben</h2>
-      <p class="cifra-media">{{ r.saldo_pendiente|pesos }}</p>
-      <p class="nota"><a href="{% url 'cobranza:facturas' %}?{{ qs_periodo }}&amp;estado=NO_COBRADA">{{ sin_pago_mes }} factura{{ sin_pago_mes|pluralize }} sin ningún pago</a></p>
-    </div>
-  </div>
-  <form class="elegir-mes" method="get">
-    <label for="mes">Mes</label> <input type="month" id="mes" name="mes" value="{{ mes|date:'Y-m' }}">
-    <button class="enlace" type="submit">Ver</button>
-  </form>
-  <div class="grafico grafico-meses"><canvas data-grafico="columnas" data-datos="datos-meses" data-tabla="tabla-meses" role="img" aria-label="Facturado y cobrado de los últimos 12 meses; el mes elegido va marcado. Los datos están en la tabla «ver datos»."></canvas></div>
-  {{ evolucion|json_script:"datos-meses" }}
-  {% if datos_desde %}<p class="nota">Hay datos desde {{ datos_desde|date:"m/Y" }}.</p>{% endif %}
-  <details class="ver-datos">
-    <summary>ver datos</summary>
-    <div class="tabla-scroll"><table id="tabla-meses">
-      <thead><tr><th>Mes</th><th class="derecha">Facturado</th><th class="derecha">Cobrado</th><th>Resumen</th></tr></thead>
-      <tbody>{% for m in meses %}<tr><td>{{ m.mes|date:"m/Y" }}</td><td class="derecha">{{ m.facturado|pesos }}</td><td class="derecha cobrado">{{ m.cobrado|pesos }}</td><td><a href="{% url 'metricas:resumen' %}?mes={{ m.mes|date:'Y-m' }}">Ver mes</a></td></tr>{% endfor %}</tbody>
-    </table></div>
-  </details>
-</section>
-
-<section class="bloque-cobro" aria-labelledby="cobro-titulo">
-  {% if cobro %}
-  <h2 class="etiqueta" id="cobro-titulo">Qué se cobró · recibo {{ cobro.recibo.fecha|date:"d/m" }}</h2>
-  <table>
-    <tbody>
-    {% for m in cobro.movimientos %}<tr><td>{% if m.factura %}<a href="{% url 'cobranza:factura' m.factura.pk %}">{{ m.factura.obra_social.grupo }} {{ m.remito }}</a>{% else %}Remito {{ m.remito }}{% endif %}{% if m.porcentaje %} · {{ m.porcentaje|floatformat:"0" }} %{% endif %}</td><td class="derecha">{{ m.importe|pesos }}</td></tr>{% endfor %}
-    <tr><td class="nota">Retenciones CTB</td><td class="derecha nota">{{ cobro.recibo.total_retenciones|negativo|pesos }}</td></tr>
-    <tr class="neto"><td><b>Neto</b></td><td class="derecha"><b class="cobrado">{{ cobro.recibo.neto|pesos }}</b></td></tr>
-    </tbody>
-  </table>
-  <div class="grafico grafico-segmentos"><canvas data-grafico="segmentos" data-datos="datos-recibo" data-tabla="tabla-recibo" role="img" aria-label="Liquidado {{ cobro.recibo.subtotal|pesos }}: retenciones {{ cobro.recibo.total_retenciones|pesos }} y neto {{ cobro.recibo.neto|pesos }}."></canvas></div>
-  {{ cobro.grafico|json_script:"datos-recibo" }}
-  <details class="ver-datos">
-    <summary>ver datos</summary>
-    <div class="tabla-scroll"><table id="tabla-recibo">
-      <thead><tr><th>Concepto</th><th class="derecha">Importe</th></tr></thead>
+    <div class="cuerpo">
+    <table>
+      <thead><tr><th scope="col">Mes</th><th scope="col"><span class="leyenda"><i></i>cobrado <i class="vacio"></i>falta</span></th><th scope="col">Facturado</th><th scope="col">Cobrado</th><th scope="col">Falta</th><th></th></tr></thead>
       <tbody>
-        <tr><td>Liquidado</td><td class="derecha">{{ cobro.recibo.subtotal|pesos }}</td></tr>
-        {% for d in cobro.deducciones %}<tr><td class="nota">{{ d.concepto|capfirst }}</td><td class="derecha nota">{{ d.importe|negativo|pesos }}</td></tr>{% endfor %}
-        <tr><td>Retenciones</td><td class="derecha">{{ cobro.recibo.total_retenciones|negativo|pesos }}</td></tr>
-        <tr><td><b>Neto</b></td><td class="derecha"><b>{{ cobro.recibo.neto|pesos }}</b></td></tr>
+        {% for f in plata.meses %}{% include "core/_fila_plata.html" %}{% empty %}<tr class="tramo"><th colspan="6">Todavía no hay facturas de {{ plata.anio_actual }}.</th></tr>{% endfor %}
+        {% if plata.meses %}<tr class="sub"><th scope="row" colspan="2">{{ plata.anio.nombre }}<small>año en curso</small></th>{% include "core/_celdas_plata.html" with f=plata.anio %}<td class="ir"></td></tr>{% endif %}
       </tbody>
-    </table></div>
-  </details>
-  {% else %}
-  <h2 class="etiqueta" id="cobro-titulo">Qué se cobró</h2>
-  <p class="nota">Todavía no se cobró nada de este mes. <a href="{% url 'cobranza:subir_recibo' %}">Subir un recibo</a></p>
-  {% endif %}
-</section>
-
-<section class="bloque-deuda" aria-labelledby="deuda-titulo">
-  <h2 class="etiqueta" id="deuda-titulo">Cuánto nos deben · {{ total_deuda|pesos }}</h2>
-  {% if deuda %}
-  <div class="grafico grafico-segmentos"><canvas data-grafico="segmentos" data-datos="datos-deuda" data-tabla="tabla-edades" role="img" aria-label="Saldo adeudado por antigüedad: {% for e in edades %}{{ e.nombre }} {{ e.monto|pesos }}{% if not forloop.last %}; {% endif %}{% endfor %}."></canvas></div>
-  {{ grafico_deuda|json_script:"datos-deuda" }}
-  <details class="ver-datos">
-    <summary>ver datos</summary>
-    <p class="nota">Días desde el fin del período de cada factura. Los enlaces filtran la lista de facturas por mes de período.</p>
-    <div class="tabla-scroll"><table id="tabla-edades">
-      <thead><tr><th>Antigüedad</th><th class="derecha">Saldo</th><th class="derecha">Parte</th></tr></thead>
-      <tbody>{% for e in edades %}<tr><td><a href="{{ e.url }}">{{ e.nombre }}</a></td><td class="derecha">{{ e.monto|pesos }}</td><td class="derecha">{{ e.parte|porcentaje }}</td></tr>{% endfor %}</tbody>
-    </table></div>
-  </details>
-  <div class="tabla-scroll"><table class="tabla-deuda">
-    <thead><tr><th>Obra social</th><th>Factura</th><th class="derecha col-sec">Facturado</th><th class="derecha col-sec">Cobrado</th><th class="derecha">Saldo</th><th>Estado</th></tr></thead>
-    <tbody>
-    {% for f, e in deuda %}
-    <tr><td>{{ f.obra_social.grupo }}</td><td><a href="{% url 'cobranza:factura' f.pk %}">{{ f.numero }}</a></td>
-      <td class="derecha col-sec">{{ f.total|pesos }}</td><td class="derecha col-sec">{% if e.cobrado %}{{ e.cobrado|pesos }}{% else %}—{% endif %}</td>
-      <td class="derecha"><b>{{ e.saldo|pesos }}</b></td>
-      <td>{% if e.estado == "PARCIAL" %}<span class="estado-parcial">Parcial {{ e.porcentaje_cobrado|porcentaje }}</span>{% elif e.vieja %}<b class="vencido">{{ e.dias }} días</b>{% else %}<span class="nota">{{ e.dias }} días</span>{% endif %}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-  {% else %}<p class="cobrado">No hay facturas con saldo pendiente.</p>{% endif %}
-</section>
-
-<section class="bloque-pago" aria-labelledby="pago-titulo">
-  <h2 class="etiqueta" id="pago-titulo">Cómo paga cada una</h2>
-  <table><tbody>{% for grupo, texto in pagos %}<tr><td><a href="{% url 'cobranza:facturas' %}?grupo={{ grupo|urlencode }}">{{ grupo }}</a></td><td class="nota">{{ texto }}</td></tr>{% endfor %}</tbody></table>
-</section>
+      {% if plata.anios %}
+      <tbody>
+        <tr class="tramo"><th colspan="6" scope="colgroup">Años anteriores<small>la barra muestra el promedio por mes, en la misma escala</small></th></tr>
+        {% for f in plata.anios %}{% include "core/_fila_plata.html" %}{% endfor %}
+      </tbody>
+      {% endif %}
+      <tfoot><tr><th scope="row" colspan="2">Total<small>todos los años</small></th>{% include "core/_celdas_plata.html" with f=plata.total %}<td class="ir"></td></tr></tfoot>
+    </table>
+    </div>
+  </dialog>
+  {% if plata.ultimo_mes %}<p class="ultimo-mes"><span class="nota">Último mes facturado, {{ plata.ultimo_mes.nombre|lower }}:</span> <b>{{ plata.ultimo_mes.facturado|pesos:0 }}</b></p>{% endif %}
 {% else %}
-<section class="bloque-mes">
-  <h2 class="etiqueta">Cómo va el mes</h2>
-  <p class="nota">Todavía no hay facturas cargadas. <a href="{% url 'cobranza:subir' %}">Subir facturas</a></p>
-  <h2 class="etiqueta">Qué se cobró</h2>
-  <p class="nota">Todavía no se cobró nada de este mes.</p>
-</section>
+  <h2 id="plata-titulo">Todavía no hay facturas cargadas</h2>
+  <p>Cuando subas las primeras vas a ver acá cuánto se facturó y cuánto se cobró.</p>
+  <p><a class="boton" href="{% url 'cobranza:subir' %}" data-abrir="subir-facturas">Subir facturas</a></p>
 {% endif %}
-</div>
-</div>
+</section>
 
-<div class="debajo">
-{% if grafico_os %}
-<section aria-labelledby="os-titulo">
-  <h2 class="etiqueta" id="os-titulo">Facturado y margen por obra social · {{ mes|date:"F Y" }}</h2>
-  <div class="grafico grafico-os" style="--barras: {{ oss|length }}"><canvas data-grafico="barras" data-datos="datos-os" data-tabla="tabla-os" role="img" aria-label="Facturado por obra social en escala común, con el margen al final de cada barra. Los datos están en la tabla «ver datos»."></canvas></div>
-  {{ grafico_os|json_script:"datos-os" }}
-  <details class="ver-datos">
-    <summary>ver datos</summary>
-    <div class="tabla-scroll"><table id="tabla-os">
-      <thead><tr><th>Obra social</th><th>Facturas</th><th class="derecha">Facturado</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th></tr></thead>
-      <tbody>{% for o in oss %}<tr><td><a href="{% url 'cobranza:facturas' %}?grupo={{ o.grupo|urlencode }}&amp;{{ qs_periodo }}">{{ o.grupo }}</a></td><td>{{ o.facturas }}</td><td class="derecha">{{ o.total_facturado|pesos }}</td><td class="derecha">{% if o.aproximado %}≈ {{ o.ganancia|pesos:0 }}{% else %}{{ o.ganancia|pesos }}{% endif %}</td><td class="derecha">{% if o.aproximado %}≈ {% endif %}{{ o.margen|porcentaje }}</td></tr>{% endfor %}</tbody>
-    </table></div>
-  </details>
+{% if plata %}
+<section class="rankings" aria-labelledby="rankings-titulo" aria-busy="true" data-rankings="{% url 'core:inicio_rankings' %}" data-metricas="{% url 'metricas:rankings' %}">
+  <h2 id="rankings-titulo">Análisis</h2>
+  <div class="rankings-cuerpo" aria-live="polite"><p class="nota">Calculando…</p></div>
 </section>
 {% endif %}
-{% if cambios %}
-<section aria-labelledby="cambios-titulo">
-  <h2 class="etiqueta" id="cambios-titulo">Últimos cambios</h2>
-  <div class="tabla-scroll"><table class="tabla-cambios">
-    <thead><tr><th>Quién</th><th>Cuándo</th><th>Qué</th><th>Cambio</th><th>Historial</th></tr></thead>
-    <tbody>{% for c in cambios %}<tr><td>{{ c.quien }}</td><td class="sin-corte">{{ c.cuando|date:"d/m" }}<span class="col-sec">/{{ c.cuando|date:"Y" }}</span> {{ c.cuando|date:"H:i" }}</td><td>{{ c.que }}</td><td>{% if c.antes == "—" %}{{ c.despues }}{% else %}{{ c.antes }} → {{ c.despues }}{% endif %}</td><td><a href="{{ c.url_historial }}">Ver</a></td></tr>{% endfor %}</tbody>
-  </table></div>
-</section>
-{% endif %}
+
+<aside class="cargar" aria-labelledby="cargar-titulo">
+  <h2 id="cargar-titulo">Cargar</h2>
+  {% with f=cargas.factura r=cargas.recibo d=cargas.derivacion %}
+  <a class="carga-fila" href="{% url 'cobranza:subir' %}" data-abrir="subir-facturas">{% include "core/_icono_subir.html" %}<span><b>Facturas</b><small>{% if f %}última: {{ f.periodo|date:"F Y"|lower }}, recibida el {{ f.fecha_recepcion|date:"d/m" }}{% else %}todavía ninguna{% endif %}</small></span></a>
+  <a class="carga-fila" href="{% url 'cobranza:subir_recibo' %}" data-abrir="subir-recibos">{% include "core/_icono_subir.html" %}<span><b>Recibo</b><small>{% if r %}último: {{ r.fecha|date:"d/m/Y" }}{% else %}todavía ninguno{% endif %}</small></span></a>
+  <a class="carga-fila" href="{% url 'pacientes:cargar_derivaciones' %}">{% include "core/_icono_subir.html" %}<span><b>Derivaciones</b><small>{% if d %}última: {{ d.fecha|date:"d/m/Y" }}{% else %}todavía ninguna{% endif %}</small></span></a>
+  {% endwith %}
+  <nav class="ir-a" aria-labelledby="ir-titulo">
+  <h2 id="ir-titulo">Ir a</h2>
+  <a class="carga-fila" href="{% url 'control:diferencias' %}"><b>Diferencias</b>{% if grupos_diferencias %}<span class="cuenta-grupos">{{ grupos_diferencias }} grupo{{ grupos_diferencias|pluralize }}</span><span class="oculto"> sin resolver</span>{% endif %}</a>
+  <a class="carga-fila" href="{% url 'metricas:analisis' %}"><b>Rentabilidad de análisis</b></a>
+  <a class="carga-fila" href="{% url 'precios:presupuesto' %}"><b>Armar presupuesto</b></a>
+  </nav>
+</aside>
 </div>
+{% include "cobranza/_ventanas_subir.html" %}
 {% endblock %}
-{% block scripts %}
-<script>
-  // en el celular la lista de hoy arranca plegada en su línea de resumen; arriba de 600 px el CSS la muestra siempre
-  if (matchMedia("(max-width: 600px)").matches) { document.querySelector("details.hoy").open = false; }
-</script>
-{% if mes %}
-<script src="{% static 'core/vendor/chart.umd.min.js' %}"></script>
-<script src="{% static 'core/graficos.js' %}"></script>
-{% endif %}
-{% endblock %}
+{% block scripts %}<script src="{% static 'core/inicio.js' %}"></script>{% endblock %}

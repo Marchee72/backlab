@@ -45,3 +45,8 @@ class ConfiguracionLaboratorioAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+# el menú de la app ya está arriba: sin la segunda barra lateral del admin
+admin.site.enable_nav_sidebar = False
+admin.site.index_title = "Configuración"

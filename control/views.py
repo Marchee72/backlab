@@ -31,6 +31,7 @@ def diferencias(request):
     return render(request, "control/diferencias.html", {
         "diferencias": filas, "estados_sel": estados, "estados": [e for e, _ in Diferencia.ESTADOS],
         "tipos": [t for t, _ in Diferencia.TIPOS], "f": g, "query": request.GET.urlencode(),
+        "n_filtros": sum(bool(g.get(k)) for k in ("tipo", "obra")),
         "grupos": ObraSocial.objects.order_by("grupo").values_list("grupo", flat=True).distinct()})
 
 

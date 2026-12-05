@@ -1,0 +1,3 @@
+{% load formatos %}<td class="c-fac"><span class="solo">de </span>{{ f.facturado|pesos:0 }}</td>
+<td class="c-cob"><span class="solo">cobrado </span><span class="imp">{% if f.cobrado %}{{ f.cobrado|pesos:0 }}{% else %}—{% endif %}</span><span class="pct {{ f.tono }}">{{ f.porcentaje }} %</span></td>
+<td class="c-fal{% if f.atrasado %} vencido{% endif %}">{% if f.falta %}<span class="solo">falta </span><b>{{ f.falta|pesos:0 }}</b>{% if f.atrasado %}<small>atrasado</small>{% endif %}{% else %}<span class="aldia">al día</span>{% endif %}{% if f.debitado %}<small class="deb">debitado {{ f.debitado|pesos:0 }}</small>{% endif %}</td>

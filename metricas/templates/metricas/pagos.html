@@ -2,19 +2,39 @@
 {% load formatos %}
 {% block tabla %}
 {% if filas %}
-<p class="nota">Por obra social, con las facturas del período (históricas incluidas). El primer pago es el movimiento PAGO más antiguo de cada factura; las facturas sin pago cuentan en el saldo pendiente pero no en el porcentaje ni en los días. Días = desde el último día del período hasta ese pago.</p>
+{% if g_disp or g_saldo %}
+<div class="grid-graficos{% if not g_disp or not g_saldo %} uno{% endif %}">
+  {% if g_disp %}
+  <div class="grafico-caja">
+    <div class="grafico-tope"><h2>Velocidad vs % del primer pago</h2></div>
+    <p class="nota">Arriba a la izquierda: pagan rápido y casi completo. Tocá un punto para filtrar la tabla.</p>
+    <div class="grafico"><canvas data-grafico="dispersion" data-datos="datos-pagos-disp" role="img" aria-label="Dispersión de días promedio hasta el primer pago vs porcentaje promedio cobrado."></canvas></div>
+    {{ g_disp|json_script:"datos-pagos-disp" }}
+  </div>
+  {% endif %}
+  {% if g_saldo %}
+  <div class="grafico-caja">
+    <div class="grafico-tope"><h2>Concentración de saldo pendiente</h2></div>
+    <p class="nota">Quién concentra el saldo sin cobrar en este período. Tocá una porción para filtrar.</p>
+    <div class="grafico"><canvas data-grafico="dona" data-datos="datos-pagos-saldo" role="img" aria-label="Distribución de saldo pendiente por obra social."></canvas></div>
+    {{ g_saldo|json_script:"datos-pagos-saldo" }}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
 <div class="tabla-scroll">
-<table>
+<table data-tabla="pagos" data-col-filtro="0" data-titulo="Comportamiento por obra social">
   <thead><tr><th>Obra social</th><th class="derecha">Facturas</th><th class="derecha">Con pago</th><th class="derecha">% prom. 1.er pago</th><th class="derecha">Mínimo</th><th class="derecha">Máximo</th><th class="derecha">Días prom.</th><th class="derecha">Débitos</th><th class="derecha">Reajustes</th><th class="derecha">Saldo pendiente</th></tr></thead>
   <tbody>
   {% for o in filas %}
   <tr><td>{{ o.grupo }}</td><td class="derecha">{{ o.facturas }}</td><td class="derecha">{{ o.con_pago }}</td>
-    <td class="derecha">{{ o.pct_promedio|porcentaje }}</td><td class="derecha">{{ o.pct_minimo|porcentaje }}</td><td class="derecha">{{ o.pct_maximo|porcentaje }}</td>
+    <td class="derecha">{{ o.pct_promedio|pill_cobrado }}</td><td class="derecha">{{ o.pct_minimo|pill_cobrado }}</td><td class="derecha">{{ o.pct_maximo|pill_cobrado }}</td>
     <td class="derecha">{% if o.dias_promedio is None %}—{% else %}{{ o.dias_promedio|floatformat:1 }}{% endif %}</td>
     <td class="derecha">{{ o.debitos|pesos }}</td><td class="derecha">{{ o.reajustes|pesos }}</td><td class="derecha">{{ o.saldo_pendiente|pesos }}</td></tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
+<p class="nota">Por obra social, con las facturas del período (históricas incluidas). El primer pago es el movimiento PAGO más antiguo de cada factura; las facturas sin pago cuentan en el saldo pendiente pero no en el porcentaje ni en los días. Días = desde el último día del período hasta ese pago.</p>
 {% else %}<p class="nota">No hay facturas en este período.</p>{% endif %}
 {% endblock %}

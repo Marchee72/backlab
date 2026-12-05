@@ -1,8 +1,12 @@
 {% extends "base.html" %}
+{% load static %}
 {% block titulo %}Métricas · {{ titulo }}{% endblock %}
 {% block contenido %}
-<h1 class="titulo-grande">{{ titulo }}</h1>
-<p class="acciones" aria-label="Pantallas de métricas">
+<div class="encabezado">
+  <h1 class="titulo-grande">{{ titulo }}</h1>
+  <div class="botones">{% block exportar %}<a class="boton linea" href="?{{ qs_export }}">Exportar a Excel</a>{% endblock %}</div>
+</div>
+<nav class="submenu" aria-label="Pantallas de métricas">
   {% url 'metricas:resumen' as u_resumen %}{% url 'metricas:analisis' as u_analisis %}{% url 'metricas:obra_social' as u_os %}
   {% url 'metricas:matriz' as u_matriz %}{% url 'metricas:perdidas' as u_perdidas %}{% url 'metricas:prestaciones' as u_prest %}{% url 'metricas:atendio' as u_atendio %}
   {% url 'metricas:evolucion' as u_evol %}{% url 'metricas:pagos' as u_pagos %}{% url 'metricas:rankings' as u_rank %}
@@ -16,13 +20,22 @@
   <a href="{{ u_pagos }}?{{ qs_periodo }}"{% if pagina == 'pagos' %} aria-current="page"{% endif %}>Comportamiento de pago</a>
   <a href="{{ u_rank }}?{{ qs_periodo }}"{% if pagina == 'rankings' %} aria-current="page"{% endif %}>Rankings</a>
   <a href="{{ u_atendio }}?{{ qs_periodo }}"{% if pagina == 'atendio' %} aria-current="page"{% endif %}>Por quién atendió</a>
-</p>
+</nav>
 <form class="filtros" method="get">
   <label>Período desde <input type="month" name="desde" value="{{ desde }}"></label>
   <label>Hasta <input type="month" name="hasta" value="{{ hasta }}"></label>
+  <div class="pills-rapidos" aria-label="Períodos rápidos">
+    <button type="button" data-preset-meses="1">1 mes</button>
+    <button type="button" data-preset-meses="3">3 meses</button>
+    <button type="button" data-preset-meses="6">6 meses</button>
+    <button type="button" data-preset-meses="anio">Año</button>
+  </div>
   {% block filtros %}{% endblock %}
   <button class="boton" type="submit">Filtrar</button>
-  {% block exportar %}<a href="?{{ qs_export }}">Exportar a Excel</a>{% endblock %}
 </form>
 {% block tabla %}{% endblock %}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'core/vendor/chart.umd.min.js' %}"></script>
+<script src="{% static 'core/graficos.js' %}"></script>
 {% endblock %}

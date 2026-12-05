@@ -1,6 +1,7 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from django import template
+from django.utils.html import format_html
 
 register = template.Library()
 
@@ -29,3 +30,22 @@ def porcentaje(valor):
     if valor is None:
         return "—"
     return f"{(Decimal(valor) * 100).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP):.1f}".replace(".", ",") + " %"
+
+
+def _pill(tono, texto):
+    return format_html('<span class="chip cifra {}">{}</span>', tono, texto)
+
+
+@register.filter
+def pill_margen(valor, aproximado=False):
+    """Margen en pastilla: carmesí si se pierde (el signo ya lo dice), verde si no. Sin dato, «—» suelto."""
+    if valor is None:
+        return "—"
+    return _pill("vencida-p" if valor < 0 else "completo", ("≈ " if aproximado else "") + porcentaje(valor))
+
+
+@register.filter
+def pill_cobrado(valor):
+    """Porcentaje cobrado en pastilla: verde solo si llegó al total."""
+    return "—" if valor is None else _pill("completo" if valor >= 1 else "parcial", porcentaje(valor))
+

@@ -39,10 +39,11 @@
 {% endfor %}
   <div class="acciones">
     <button class="boton" type="submit">Confirmar</button>
-    <a href="{% url 'cobranza:subir_recibo' %}">Cancelar</a>
+    <a class="boton linea" href="{% url 'cobranza:subir_recibo' %}">Cancelar</a>
   </div>
 </form>
 {% else %}
-<p class="nota">No hay archivos para mostrar. <a href="{% url 'cobranza:subir_recibo' %}">Subir recibos</a></p>
+<p class="nota">No hay archivos para mostrar.</p>
+<p class="acciones"><a class="boton" href="{% url 'cobranza:subir_recibo' %}">Subir recibos</a></p>
 {% endif %}
 {% endblock %}

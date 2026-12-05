@@ -18,7 +18,7 @@
     <p class="cifra-media">{{ l.total|pesos }}</p>
     {% if not vp.obra_social %}
       <p class="error">Obra social {{ l.os_codigo }} desconocida ({{ l.os_nombre }}).</p>
-      <button class="enlace" type="submit" formaction="{% url 'cobranza:crear_obra_social' %}" name="crear" value="{{ it.archivo.id }}" formnovalidate>Crear obra social</button>
+      <button class="boton suave" type="submit" formaction="{% url 'cobranza:crear_obra_social' %}" name="crear" value="{{ it.archivo.id }}" formnovalidate>Crear obra social</button>
     {% else %}
       {% if vp.controles %}<ul class="lista-sobria">{% for c in vp.controles %}<li class="error">{{ c }}</li>{% endfor %}</ul>{% else %}<p class="cobrado">Totales y conteos cierran.</p>{% endif %}
       <p>{{ vp.renglones_que_no_cierran }} renglón{{ vp.renglones_que_no_cierran|pluralize:"es" }} no cierra{{ vp.renglones_que_no_cierran|pluralize:"n" }} con el precio esperado.</p>
@@ -32,10 +32,11 @@
 {% endfor %}
   <div class="acciones">
     <button class="boton" type="submit">Confirmar</button>
-    <a href="{% url 'cobranza:subir' %}">Cancelar</a>
+    <a class="boton linea" href="{% url 'cobranza:subir' %}">Cancelar</a>
   </div>
 </form>
 {% else %}
-<p class="nota">No hay archivos para mostrar. <a href="{% url 'cobranza:subir' %}">Subir facturas</a></p>
+<p class="nota">No hay archivos para mostrar.</p>
+<p class="acciones"><a class="boton" href="{% url 'cobranza:subir' %}">Subir facturas</a></p>
 {% endif %}
 {% endblock %}

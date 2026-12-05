@@ -2,9 +2,25 @@
 {% load formatos %}
 {% block tabla %}
 {% if filas %}
-<p class="nota">Control = suma de las diferencias (renglones − total) de cada factura, en valor absoluto, así que un error no tapa a otro; tiene que dar cero y las facturas que no cierran se listan debajo de la tabla. ≈ marca costos aproximados.</p>
+{% if g_os %}
+<div class="grid-graficos uno">
+  <div class="grafico-caja">
+    <div class="grafico-tope">
+      <h2>Comparativa por obra social</h2>
+      <div class="seg-switch" data-switch-para="cv-os" role="group" aria-label="Métrica del gráfico">
+        <button type="button" class="activo" data-modo="0">Ganancia $</button>
+        <button type="button" data-modo="1">Margen %</button>
+        <button type="button" data-modo="2">Facturado $</button>
+      </div>
+    </div>
+    <p class="nota">Tocá una barra para filtrar la tabla de abajo por esa obra social. ≈ marca costos aproximados.</p>
+    <div class="grafico alto"><canvas id="cv-os" data-grafico="barras" data-datos="datos-os" role="img" aria-label="Ganancia, margen y facturado por obra social."></canvas></div>
+    {{ g_os|json_script:"datos-os" }}
+  </div>
+</div>
+{% endif %}
 <div class="tabla-scroll">
-<table>
+<table data-tabla="obra-social" data-col-filtro="0" data-titulo="Detalle por obra social">
   <thead><tr><th>Obra social</th><th>Factura</th><th class="derecha">Prest.</th><th class="derecha">Con costo</th><th class="derecha">Facturado</th><th class="derecha">Fact. con costo</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th><th class="derecha">Con pérdida</th><th class="derecha">Pérdida</th><th class="derecha">Fact. sin costo</th><th class="derecha">Control</th></tr></thead>
   <tbody>
   {% for o in filas %}
@@ -12,7 +28,7 @@
     <td class="derecha">{{ o.total_facturado|pesos }}</td><td class="derecha">{{ o.facturado_con_costo|pesos }}</td>
     <td class="derecha">{% if o.aproximado %}≈ {% endif %}{{ o.costo|pesos }}</td>
     <td class="derecha{% if o.ganancia is not None and o.ganancia < 0 %} vencido{% endif %}">{% if o.aproximado %}≈ {% endif %}{{ o.ganancia|pesos }}</td>
-    <td class="derecha">{% if o.aproximado %}≈ {% endif %}{{ o.margen|porcentaje }}</td><td class="derecha">{{ o.con_perdida }}</td>
+    <td class="derecha">{{ o.margen|pill_margen:o.aproximado }}</td><td class="derecha">{{ o.con_perdida }}</td>
     <td class="derecha{% if o.perdida is not None and o.perdida < 0 %} vencido{% endif %}">{% if o.aproximado %}≈ {% endif %}{{ o.perdida|pesos }}</td>
     <td class="derecha">{{ o.facturado_sin_costo|pesos }}</td>
     <td class="derecha">{% if o.control == 0 %}0{% else %}<b class="vencido">{{ o.control|pesos }}</b>{% endif %}</td></tr>
@@ -20,6 +36,7 @@
   </tbody>
 </table>
 </div>
+<p class="nota">Control = suma de las diferencias (renglones − total) de cada factura, en valor absoluto, así que un error no tapa a otro; tiene que dar cero. ≈ marca costos aproximados.</p>
 {% for o in filas %}{% if o.facturas_con_diferencia %}<p class="error">{{ o.grupo }}: no cierra la factura {{ o.facturas_con_diferencia }}.</p>{% endif %}{% endfor %}
 {% else %}<p class="nota">No hay prestaciones en este período.</p>{% endif %}
 {% endblock %}

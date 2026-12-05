@@ -1,195 +1,189 @@
 import re
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
-from django.db.models import Count
 from django.urls import reverse
 from django.utils import timezone
 
-from cobranza.models import Factura
+from cobranza.models import Factura, Movimiento, Prestacion, Recibo
 from control.models import Diferencia
-from core.inicio import cambios_recientes, indicaciones, meses_de_edad
-from pacientes.models import PacientePresentado, Presentacion
-from precios.models import ExcepcionUB, ObraSocial, RelacionTurner, ValorUB, VersionNBU
+from core.inicio import estados_facturas, plata_por_periodo, rankings_inicio
+from metricas.calculos import analisis_mas_pedidos, filas
+from pacientes.models import Derivacion
 from tests.test_metricas import db_octubre  # noqa: F401  (fixture: 8 facturas de octubre + recibo 30/11)
 
-HOY = date(2026, 12, 3)
-ABIERTAS = ("PENDIENTE", "RECLAMADA")
+HOY = date(2026, 12, 4)
 
 
 @pytest.fixture
-def db_octubre_sin_diferencias(db_octubre):
-    Diferencia.objects.update(estado="RESUELTA")
+def factura(os_prueba):
+    def crear(periodo, total, pago=None, tipo="PAGO", **kw):
+        f = Factura.objects.create(numero=f"{periodo:%Y%m}-{total}", profesional_codigo="P", profesional_nombre="X",
+                                   obra_social=os_prueba, periodo=periodo, total=Decimal(total), a_cargo_afiliado=0,
+                                   a_cargo_mutual=Decimal(total), fecha_recepcion=periodo, **kw)
+        if pago:
+            Movimiento.objects.create(factura=f, remito="1", profesional_codigo="P", tipo=tipo, fecha=periodo,
+                                      importe=Decimal(pago))
+        return f
+    return crear
 
 
-@pytest.mark.lento
-def test_indicaciones_agrupan_por_codigo(db_octubre):
-    ind = indicaciones(HOY)
-    assert ind[0].titulo.startswith("Reclamar CD4")  # DUPLICADO primero a igual fecha límite
-    assert "afiliado" in ind[0].detalle and ind[0].url == reverse("cobranza:factura", args=[Diferencia.objects.get(tipo="DUPLICADO").factura_id])
-    # una indicación por grupo (tipo, factura, código): ningún par de indicaciones comparte grupo
-    grupos = set(Diferencia.objects.filter(estado__in=ABIERTAS).values_list("tipo", "factura_id", "prestacion__codigo"))
-    assert sum(1 for i in ind if i.de_diferencias) == len(grupos)
-    # el código PAMI PRECIO con más renglones, sacado de los datos reales
-    top = (Diferencia.objects.filter(estado__in=ABIERTAS, tipo="PRECIO", factura__obra_social__grupo="PAMI")
-           .values("prestacion__codigo", "prestacion__descripcion").annotate(n=Count("id")).order_by("-n").first())
-    assert top["n"] > 1
-    [i] = [i for i in ind if f"código {top['prestacion__codigo']}" in i.detalle and i.titulo.startswith("Revisar")]
-    analisis = top["prestacion__descripcion"].lower()
-    assert re.fullmatch(rf"Revisar {re.escape(analisis)} de PAMI a [\d,–]+ U\.B\. \(NBU dice [\d,]+\)", i.titulo), i.titulo
-    assert f"{top['n']} renglones" in i.detalle and "PAMI" in i.detalle
-    assert ind[-1].titulo == "Subí las facturas de noviembre"  # no hay facturas de noviembre
-    # con plazo cerca, el grupo pasa adelante y es urgente
-    Diferencia.objects.filter(tipo="PRECIO", factura__obra_social__grupo="IAPOS").update(fecha_limite_reclamo=HOY + timedelta(days=10))
-    ind = indicaciones(HOY)
-    assert "IAPOS" in ind[0].titulo and ind[0].urgente and not ind[1].urgente
+def plata():
+    return plata_por_periodo(estados_facturas(HOY), HOY)
 
 
-def test_sin_facturas_pide_subir(db):
-    ind = indicaciones(date(2026, 12, 3))
-    assert [i.titulo for i in ind] == ["Subí las facturas de noviembre"]
-    assert ind[0].url == reverse("cobranza:subir") and ind[0].monto is None
+def test_totales_y_anios_calendario(factura):
+    factura(date(2024, 5, 1), "100", "100")
+    factura(date(2025, 12, 1), "200", "200", tipo="AJUSTE", historica=True)  # las históricas del Excel suman
+    factura(date(2026, 3, 1), "300", "250")
+    oct_ = factura(date(2026, 10, 1), "400", "100")
+    Movimiento.objects.create(factura=oct_, remito="1", profesional_codigo="P", tipo="DEBITO", fecha=HOY, importe=40)
+    factura(date(2026, 11, 1), "500")
+    p = plata()
+    t = p["total"]
+    assert (t.facturado, t.cobrado, t.falta, t.debitado) == (1500, 650, 810, 40)
+    assert t.cobrado + t.falta + t.debitado == t.facturado
+    # el año en curso va mes por mes (lo del año anterior no entra); los anteriores, una línea cada uno
+    assert [m.nombre for m in p["meses"]] == ["Noviembre 2026", "Octubre 2026", "Marzo 2026"]
+    assert (p["anio"].facturado, p["anio"].cobrado, p["anio"].falta) == (1200, 350, 810)
+    assert [(a.nombre, a.facturado, a.falta) for a in p["anios"]] == [("2025", 200, 0), ("2024", 100, 0)]
+    nov, octu, mar = p["meses"]
+    assert (nov.porcentaje, nov.tono) == (0, "parcial")
+    assert (mar.porcentaje, mar.tono) == (83, "vencida-p")  # más de 120 días sin completar: atrasado
+    assert (t.tono, p["anio"].tono) == ("parcial", "parcial")  # las sumas no se marcan atrasadas por una parte vieja
+    assert (p["anios"][0].porcentaje, p["anios"][0].tono) == (100, "completo")
+    assert octu.debitado == 40
+    assert mar.url == reverse("cobranza:facturas") + "?desde=2026-03&hasta=2026-03"
+    assert p["anios"][0].url == reverse("cobranza:facturas") + "?desde=2025-01&hasta=2025-12"
+    assert p["ultimo_cobro"] == date(2026, 10, 1)  # el débito no es un cobro
 
 
-def test_factura_vieja_pide_seguimiento(os_prueba):
-    Factura.objects.create(numero="9", profesional_codigo="P", profesional_nombre="X", obra_social=os_prueba,
-                           periodo=date(2026, 6, 1), total=Decimal("100"), a_cargo_afiliado=0, a_cargo_mutual=100,
-                           fecha_recepcion=date(2026, 7, 5))
-    titulos = [i.titulo for i in indicaciones(HOY)]
-    assert titulos == ["Seguir factura 9 de TEST: 156 días sin cobrar", "Subí las facturas de noviembre"]
+def test_con_saldo_nunca_dice_100(factura):
+    factura(date(2026, 11, 1), "1000", "999.50")
+    assert plata()["total"].porcentaje == 99
 
 
-@pytest.mark.lento
-def test_sin_diferencias_muestra_sello_verde(admin_client, db_octubre_sin_diferencias):
-    html = admin_client.get("/").content.decode()
-    assert "Nada para reclamar" in html and "Reclamo hasta" not in html
-    assert "-$" not in html.split("Nada para reclamar")[0].split("Para hacer hoy")[1]  # sin montos de diferencias
+def test_barras_en_una_misma_escala(factura):
+    factura(date(2025, 1, 1), "100", "100")
+    factura(date(2025, 2, 1), "300", "300")  # 2025: promedio 200 por mes cargado
+    factura(date(2026, 11, 1), "400", "100")
+    p = plata()
+    assert (p["meses"][0].largo, p["anios"][0].largo) == (100, 50)
+    assert p["meses"][0].relleno == 25
 
 
-@pytest.mark.lento
-def test_inicio_muestra_cifras_y_links(admin_client, db_octubre, django_assert_max_num_queries):
-    pres = Presentacion.objects.create(fecha=date(2026, 10, 20))
-    PacientePresentado.objects.create(presentacion=pres, obra_social=ObraSocial.objects.get(grupo="PAMI"), nombre="SECRETO")
-    # medido: ~45 consultas con los datos de octubre (filas, evolución, pagos, recibo, historial); el tope atrapa un N+1
-    with django_assert_max_num_queries(59):
-        html = admin_client.get("/").content.decode()
-    assert "$ 4.782.323,16" in html and "$ 3.384.833,54" in html and reverse("cobranza:facturas") in html
-    assert reverse("cobranza:factura", args=[Factura.objects.get(numero="70614").pk]) in html
-    assert re.search(r"\d+ para hacer hoy · reclamo hasta \d\d/\d\d", html)
-    ind = indicaciones(HOY)  # más de 5: el resto se lista adentro; la bandeja cuenta los grupos de diferencias
-    assert f"ver las {len(ind) - 5} restantes" in html
-    assert f'Bandeja de diferencias ({sum(i.de_diferencias for i in ind)} grupos)' in html  # el menú cuenta renglones pendientes
-    assert '<th>Cambio</th>' in html and '<th class="derecha">Antes</th>' not in html  # antes → después en una celda
-    assert "SECRETO" not in html
-    # negativos con guion ASCII (se pegan en la planilla como número); las retenciones restan con el mismo filtro
-    assert "-$ 227.755,31" in html and "−" not in html
-
-
-def test_sin_recibo_del_mes(admin_client, os_prueba):
-    Factura.objects.create(numero="1", profesional_codigo="P", profesional_nombre="X", obra_social=os_prueba,
-                           periodo=date(2026, 10, 1), total=Decimal("100"), a_cargo_afiliado=0, a_cargo_mutual=100,
-                           fecha_recepcion=date(2026, 11, 5))
-    r = admin_client.get("/")
-    html = r.content.decode()
-    assert "Todavía no se cobró nada de este mes" in html and "$ 100,00" in html
-    # la ventana de 12 meses empieza en el primer período con facturas
-    assert [m.mes for m in r.context["meses"]] == [date(2026, 10, 1)] and "Hay datos desde 10/2026" in html
+def test_sin_facturas(db):
+    assert plata() is None
 
 
 def test_inicio_vacio(admin_client, db):
     html = admin_client.get("/").content.decode()
-    assert "Subí las facturas de" in html and "<canvas" not in html
-    assert "— →" not in html  # un alta no muestra un «antes» vacío con flecha
+    assert "Todavía no hay facturas cargadas" in html and 'id="detalle"' not in html and "data-rankings" not in html
+    assert f'href="{reverse("cobranza:subir")}"' in html and "todavía ninguna" in html
 
 
-def test_cambio_reciente(os_prueba, admin_user):
-    # historial propio: alta y edición de un valor U.B., después una excepción (lo más nuevo primero)
-    # fechas explícitas: tres guardados seguidos pueden compartir la marca de tiempo del reloj
-    base = timezone.now() + timedelta(days=1)
-    v = ValorUB(obra_social=os_prueba, valor=Decimal("1000"), desde=date(2030, 1, 1))
-    v._history_date = base
-    v.save()
-    v.valor, v._history_user, v._history_date = Decimal("1100.50"), admin_user, base + timedelta(seconds=1)
-    v.save()
-    e = ExcepcionUB(obra_social=os_prueba, codigo_nbu="660475", ub=Decimal("5"), desde=date(2030, 1, 1))
-    e._history_date = base + timedelta(seconds=2)
-    e.save()
-    c_exc, c_edit, c_alta = cambios_recientes(3)
-    assert (c_exc.que, c_exc.antes, c_exc.despues) == ("Excepción 660475 de TEST", "—", "5")
-    assert c_exc.url_historial == reverse("admin:precios_excepcionub_history", args=[e.pk])
-    assert (c_edit.antes, c_edit.despues, c_edit.quien) == ("$ 1.000,00", "$ 1.100,50", admin_user.get_username())
-    assert "U.B. TEST" in c_edit.que and c_edit.url_historial == reverse("admin:precios_valorub_history", args=[v.pk])
-    assert (c_alta.antes, c_alta.despues, c_alta.quien) == ("—", "$ 1.000,00", "sistema")
-
-
-def test_componentes_con_espacio_tras_la_coma(db):
-    # la celda corta entre códigos, nunca adentro de uno
-    r = RelacionTurner(codigo_factura="9998", componentes="C,HDL,LDL,TGL")
-    r._history_date = timezone.now() + timedelta(days=1)
-    r.save()
-    assert cambios_recientes(1)[0].despues == "C, HDL, LDL, TGL"
-
-
-def test_cambios_con_obra_social_borrada(db):
-    os_ = ObraSocial.objects.create(codigo="ZZ", nombre="Borrable", grupo="ZZ", version_nbu=VersionNBU.objects.first())
-    ValorUB.objects.create(obra_social=os_, valor=Decimal("10"), desde=date(2030, 1, 1))
-    os_.delete()  # el historial de ValorUB queda apuntando a una obra social que ya no existe
-    ques = [c.que for c in cambios_recientes(4)]
-    assert any(q.startswith("U.B. obra social ") for q in ques), ques
-
-
-def test_meses_de_edad():
-    # días desde el fin del período, como estado_de; meses enteros que caen en cada tramo
-    assert meses_de_edad(HOY, 0, 30) == (date(2026, 11, 1), None)  # incluye el mes en curso
-    assert meses_de_edad(HOY, 31, 60) == (date(2026, 10, 1), date(2026, 10, 1))
-    assert meses_de_edad(HOY, 61, 120) == (date(2026, 8, 1), date(2026, 9, 1))
-    assert meses_de_edad(HOY, 121, None) == (None, date(2026, 7, 1))
-
-
-def test_ver_restantes_y_bandeja(admin_client, os_prueba):
-    for m in range(1, 7):  # seis facturas viejas sin cobrar
-        Factura.objects.create(numero=f"V{m}", profesional_codigo="P", profesional_nombre="X", obra_social=os_prueba,
-                               periodo=date(2026, m, 1), total=Decimal("100"), a_cargo_afiliado=0, a_cargo_mutual=100,
-                               fecha_recepcion=date(2026, m, 5))
-    Diferencia.objects.create(clave="T:1:", tipo="TOTAL_FACTURA", descripcion="x", monto=Decimal("3"),
-                              factura=Factura.objects.get(numero="V1"))
-    ind = indicaciones(timezone.localdate())
-    assert len(ind) > 5
+def test_inicio_accesos_y_diferencias(admin_client, factura):
+    f = factura(date(2026, 10, 1), "100")
+    Recibo.objects.create(numero="1", fecha=date(2026, 11, 30), profesional_codigo="P", profesional_nombre="X",
+                          subtotal=1, total_retenciones=0, neto=1)
+    Derivacion.objects.create(laboratorio="TURNER", analisis="x", importe=1, documento="d", fecha=date(2026, 11, 28))
+    for clave in ("a", "b"):  # dos renglones del mismo grupo (tipo, factura, código)
+        Diferencia.objects.create(clave=clave, tipo="TOTAL_FACTURA", descripcion="SECRETO", monto=Decimal("3"), factura=f)
     html = admin_client.get("/").content.decode()
-    for i in ind:  # ninguna queda sin camino: las que pasan de 5 se listan en «ver las N restantes»
-        assert f'href="{i.url}"' in html, i.titulo
-    assert f"ver las {len(ind) - 5} restantes" in html
-    assert f'href="{reverse("control:diferencias")}">Bandeja de diferencias (1 grupo)' in html
+    for nombre in ("cobranza:subir", "cobranza:subir_recibo", "pacientes:cargar_derivaciones", "precios:presupuesto",
+                   "control:diferencias"):
+        assert f'href="{reverse(nombre)}"' in html, nombre
+    assert "octubre 2026" in html and "30/11/2026" in html and "28/11/2026" in html
+    assert "Ir a" in html and re.search(r'class="cuenta-grupos"[^>]*>1 grupo<', html)
+    assert f'href="{reverse("metricas:analisis")}"' in html
+    assert "Último mes facturado" in html
+    assert "Ver mes por mes" in html and "<dialog" in html and "<canvas" not in html
+    assert f'data-rankings="{reverse("core:inicio_rankings")}"' in html and "Calculando…" in html and "inicio.js" in html
+    assert f'data-metricas="{reverse("metricas:rankings")}"' in html
+    assert "SECRETO" not in html
+
+
+def test_ultimo_mes_facturado(factura):
+    factura(date(2026, 9, 1), "100")
+    factura(date(2026, 10, 1), "400")
+    factura(date(2026, 10, 1), "50", historica=True)  # del mismo mes, suma
+    factura(date(2026, 11, 1), "999", historica=True)  # el mes lo marcan las no históricas
+    u = plata()["ultimo_mes"]
+    assert (u.nombre, u.facturado) == ("Octubre 2026", 450)
+
+
+def test_sin_ultimo_mes_si_todo_es_historico(admin_client, factura):
+    factura(date(2025, 3, 1), "100", historica=True)
+    assert plata()["ultimo_mes"] is None
+    assert "Último mes facturado" not in admin_client.get("/").content.decode()
+
+
+def test_ir_a_sin_diferencias_no_muestra_cuenta(admin_client, db):
+    html = admin_client.get("/").content.decode()
+    assert f'href="{reverse("control:diferencias")}"' in html and 'class="cuenta-grupos"' not in html
+
+
+def test_rankings_vacio(admin_client, factura):
+    factura(date(2025, 3, 1), "100", historica=True)
+    html = admin_client.get(reverse("core:inicio_rankings")).content.decode()
+    assert "Todavía no hay análisis cargados" in html and "<html" not in html
+
+
+def test_rankings_piden_login(client, db):
+    assert client.get(reverse("core:inicio_rankings")).status_code == 302
+
+
+def test_rankings_sin_ningun_costo(admin_client, factura, monkeypatch):
+    f = factura(date(2026, 10, 1), "100")
+    for renglon in (1, 2):
+        Prestacion.objects.create(factura=f, renglon=renglon, fecha=f.periodo, orden="1", afiliado="1", codigo="9999",
+                                  descripcion="SIN COSTO", importe=Decimal("50"))
+    monkeypatch.setattr("metricas.calculos.costos_turner",
+                        lambda claves: {k: SimpleNamespace(importe=None, tipo="", aproximado=False, codigo_turner="")
+                                        for k in claves})
+    r = rankings_inicio()
+    assert [(p.codigo, p.valor) for p in r["pedidos"]] == [("9999", 2)]
+    assert r["rentables"] == r["menos"] == []
+    assert admin_client.get(reverse("core:inicio_rankings")).content.decode().count("Ningún análisis con costo cargado") == 2
+
+
+def test_rankings_negativos_se_miden_por_su_monto(factura, monkeypatch):
+    f = factura(date(2026, 10, 1), "300")
+    for renglon, (codigo, importe) in enumerate((("0001", 10), ("0002", 90), ("0003", 200)), 1):
+        Prestacion.objects.create(factura=f, renglon=renglon, fecha=f.periodo, orden="1", afiliado="1", codigo=codigo,
+                                  descripcion=codigo, importe=Decimal(importe))
+    monkeypatch.setattr("metricas.calculos.costos_turner",
+                        lambda claves: {k: SimpleNamespace(importe=Decimal(100), tipo="", aproximado=k[0] == "0001",
+                                                           codigo_turner="") for k in claves})
+    menos = rankings_inicio()["menos"]  # ganancias -90, -10 y +100
+    assert [(p.codigo, p.largo, p.negativo, p.aproximado) for p in menos] == [
+        ("0001", 90, True, True), ("0002", 10, True, False), ("0003", 100, False, False)]
 
 
 @pytest.mark.lento
-def test_graficos_tienen_tabla_equivalente(admin_client, db_octubre):
-    html = admin_client.get("/").content.decode()
-    tablas = re.findall(r'<canvas[^>]*\bdata-tabla="([^"]+)"', html)
-    assert len(tablas) == html.count("<canvas") == 4
-    for t in tablas:
-        assert re.search(rf'<table[^>]*\bid="{t}"', html), t
+def test_rankings_iguales_a_metricas(admin_client, db_octubre):
+    fs = filas(date(2026, 10, 1), date(2026, 10, 31))
+    r = rankings_inicio()
+    assert r["desde"] == date(2026, 10, 1)
+    assert [p.codigo for p in r["pedidos"]] == [a.codigo for a in analisis_mas_pedidos(fs)[:5]]
+    gan = analisis_mas_pedidos(fs, "ganancia")
+    assert [p.codigo for p in r["rentables"]] == [a.codigo for a in gan[:5]]
+    con = sorted((a for a in gan if a.ganancia_total is not None), key=lambda a: a.ganancia_total)
+    assert [p.codigo for p in r["menos"]] == [a.codigo for a in con[:5]]
+    assert r["menos"][0].negativo and r["menos"][0].largo == 100  # el que más pierde define la escala
+    assert all(0 <= p.largo <= 100 for k in ("pedidos", "rentables", "menos") for p in r[k])
+    html = admin_client.get(reverse("core:inicio_rankings")).content.decode()
+    assert "desde octubre 2026" in html
+    assert ("≈" in html) == any(p.aproximado for k in ("rentables", "menos") for p in r[k])
+    assert f'{reverse("metricas:rankings")}?desde=2026-10&amp;hasta=2026-10' in html
 
 
-def test_diferencia_sin_factura_ni_renglon_no_rompe(db):
-    # la prestación es SET_NULL: un reemplazo de factura puede dejar una PRECIO sin renglón
-    Diferencia.objects.create(clave="X:1:", tipo="PRECIO", descripcion="Juan Pérez 123", monto=Decimal("5"))
-    [i, _] = indicaciones(HOY)
-    assert i.titulo == "Revisar 1 diferencia de tipo precio" and i.url == reverse("control:diferencias") + "?tipo=PRECIO"
-    assert "Juan" not in i.titulo + i.detalle
-
-
-def test_factura_historica_impaga_es_deuda_pero_no_metrica(admin_client, os_prueba):
-    def fac(numero, periodo, **kw):
-        return Factura.objects.create(numero=numero, profesional_codigo="P", profesional_nombre="X", obra_social=os_prueba,
-                                      periodo=periodo, total=Decimal("500"), a_cargo_afiliado=0, a_cargo_mutual=500,
-                                      fecha_recepcion=periodo, **kw)
-    vieja = fac("H1", date(2026, 3, 1), historica=True)
-    fac("N1", date(2026, 10, 1))
-    assert any(i.titulo.startswith("Seguir factura H1 ") for i in indicaciones(HOY))
-    r = admin_client.get("/")
-    assert vieja in [f for f, _ in r.context["deuda"]] and r.context["total_deuda"] == Decimal("1000")
-    assert r.context["mes"] == date(2026, 10, 1)  # el mes por defecto sigue saliendo de las no históricas
-    r = admin_client.get("/", {"mes": "2026-03"})
-    assert r.context["facturas_mes"] == 0  # las cifras del mes siguen sin contar las históricas
+@pytest.mark.lento
+def test_inicio_con_datos_reales(admin_client, db_octubre, django_assert_max_num_queries):
+    with django_assert_max_num_queries(14):  # facturas + movimientos de una vez: el tope atrapa un N+1
+        r = admin_client.get("/")
+    t = r.context["plata"]["total"]
+    assert t.facturado == sum(f.total for f in Factura.objects.all())
+    assert t.falta == sum(e.saldo for _, e in estados_facturas(timezone.localdate()) if e.saldo > 1) > 0

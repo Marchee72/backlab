@@ -171,6 +171,7 @@ def facturas(request):
     totales["total"] = sum((f.total for f, _ in filas), Decimal(0))
     return render(request, "cobranza/facturas.html", {
         "filas": filas, "totales": totales, "estados": ETIQUETAS, "f": g,
+        "n_filtros": sum(bool(g.get(k)) for k in ("desde", "hasta", "grupo")),
         "grupos": ObraSocial.objects.order_by("grupo").values_list("grupo", flat=True).distinct()})
 
 

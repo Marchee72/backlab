@@ -1,0 +1,6 @@
+{% load formatos %}<tr>
+  <th scope="row"><a href="{{ f.url }}" aria-label="Ver las facturas de {{ f.nombre }}">{{ f.nombre }}</a></th>
+  <td class="riel" aria-hidden="true"><span class="barra" style="width: {{ f.largo }}%"><i style="width: {{ f.relleno }}%"></i></span></td>
+  {% include "core/_celdas_plata.html" %}
+  <td class="ir" aria-hidden="true">›</td>
+</tr>

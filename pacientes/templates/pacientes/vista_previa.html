@@ -9,7 +9,7 @@
   <thead><tr><th>Obra social</th><th>Paciente</th><th>Autorización</th><th>Atendió</th><th>Notas</th><th>Control</th></tr></thead>
   <tbody>{% for f in filas %}
     <tr><td>{{ f.os_texto }}</td><td>{{ f.nombre }}</td><td>{{ f.autorizacion }}</td><td>{{ f.atendio_texto }}</td><td>{{ f.notas }}</td>
-        <td>{% if f.error %}<b class="vencido">{{ f.error }}</b>{% else %}<span class="cobrado">Válida</span>{% endif %}</td></tr>
+        <td>{% if f.error %}<b class="vencido">{{ f.error }}</b>{% else %}<span class="chip completo">Válida</span>{% endif %}</td></tr>
   {% endfor %}</tbody>
 </table>
 </div>
@@ -18,6 +18,6 @@
   <input type="hidden" name="accion" value="confirmar">
   <textarea name="filas" hidden>{{ texto }}</textarea>
   <div class="acciones"><button class="boton" type="submit"{% if not validas %} disabled{% endif %}>Guardar {{ validas }} pacientes</button>
-  <a href="{% url 'pacientes:detalle' pres.pk %}">Cancelar</a></div>
+  <a class="boton linea" href="{% url 'pacientes:detalle' pres.pk %}">Cancelar</a></div>
 </form>
 {% endblock %}

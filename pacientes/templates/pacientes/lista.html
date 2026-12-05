@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block titulo %}Pacientes{% endblock %}
 {% block contenido %}
-<h1 class="titulo-grande">Pacientes presentados</h1>
+<div class="encabezado">
+  <h1 class="titulo-grande">Pacientes presentados</h1>
+  <p><button class="boton" type="button" data-abrir="nueva-presentacion">Nueva presentación</button></p>
+</div>
 <p class="nota">Cada presentación es una tanda de pacientes que se mandó a facturar. Se cruzan con las facturas cargadas.</p>
 {% if presentaciones %}
 <div class="tabla-scroll">
@@ -9,15 +12,19 @@
   <thead><tr><th>Fecha</th><th>Nota</th><th class="derecha">Pacientes</th><th>Estado</th></tr></thead>
   <tbody>{% for p in presentaciones %}
     <tr><td><a href="{% url 'pacientes:detalle' p.pk %}">{{ p.fecha|date:"d/m/Y" }}</a></td><td>{{ p.nota }}</td>
-        <td class="derecha">{{ p.pacientes.all|length }}</td><td>{% if p.cerrada %}Cerrada{% else %}Abierta{% endif %}</td></tr>
+        <td class="derecha">{{ p.pacientes.all|length }}</td><td>{% if p.cerrada %}<span class="chip neutro">Cerrada</span>{% else %}<span class="chip parcial">Abierta</span>{% endif %}</td></tr>
   {% endfor %}</tbody>
 </table>
 </div>
 {% else %}<p class="nota">Todavía no hay presentaciones.</p>{% endif %}
-<h2 class="etiqueta">Nueva presentación</h2>
-<form class="formulario" method="post">{% csrf_token %}
-  <label for="n-fecha">Fecha</label><input type="date" id="n-fecha" name="fecha" value="{{ hoy|date:'Y-m-d' }}" required>
-  <label for="n-nota">Nota</label><input type="text" id="n-nota" name="nota" maxlength="200">
-  <div><button class="boton" type="submit">Crear presentación</button></div>
-</form>
+<dialog class="ventana" id="nueva-presentacion" aria-labelledby="nueva-presentacion-titulo">
+  <div class="ventana-tope"><h2 id="nueva-presentacion-titulo">Nueva presentación</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+  <div class="ventana-cuerpo">
+  <form class="campos" method="post">{% csrf_token %}
+    <label class="entero">Fecha <input type="date" name="fecha" value="{{ hoy|date:'Y-m-d' }}" required autofocus></label>
+    <label class="entero">Nota <input type="text" name="nota" maxlength="200"></label>
+    <div class="pie entero"><button class="boton" type="submit">Crear presentación</button></div>
+  </form>
+  </div>
+</dialog>
 {% endblock %}

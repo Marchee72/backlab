@@ -3,25 +3,20 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
-from metricas.calculos import periodo_de
-
-from .inicio import cambios_recientes, estados_facturas, indicaciones, tablero
+from .inicio import cargas_recientes, estados_facturas, grupos_de_diferencias, plata_por_periodo, rankings_inicio
 from .models import ConfiguracionLaboratorio
-
-VISIBLES = 5
 
 
 def inicio(request):
     hoy = timezone.localdate()
-    estados = estados_facturas(hoy)
-    ind = indicaciones(hoy, estados)
-    limite = min((i.limite for i in ind if i.limite), default=None)
-    periodo = periodo_de(request.GET)  # mes de la última factura cargada, o el elegido con ?mes=
-    grupos = sum(1 for i in ind if i.de_diferencias)
     return render(request, "core/inicio.html", {
-        "hoy": hoy, "indicaciones": ind[:VISIBLES], "restantes": ind[VISIBLES:], "visibles": VISIBLES,
-        "total_indicaciones": len(ind), "limite": limite, "grupos_diferencias": grupos,
-        "cambios": cambios_recientes(3), **(tablero(*periodo, hoy, estados) if periodo else {})})
+        "plata": plata_por_periodo(estados_facturas(hoy), hoy), "cargas": cargas_recientes(),
+        "grupos_diferencias": grupos_de_diferencias()})
+
+
+def rankings(request):
+    """Fragmento que el Inicio pide después de cargar: recorre toda la historia y no tiene que frenar la plata."""
+    return render(request, "core/_rankings.html", {"r": rankings_inicio()})
 
 
 @login_not_required  # el login también muestra el logo; es identidad de marca, no dato sensible

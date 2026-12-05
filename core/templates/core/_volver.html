@@ -1,0 +1,2 @@
+{# destino: a dónde subir si se entró directo; sin destino, aparece solo cuando hay una pantalla anterior #}
+{% if user.is_authenticated %}<p class="atras"{% if not destino %} hidden{% endif %}><a class="boton linea" href="{{ destino|default:'' }}"><span aria-hidden="true">←</span> Volver</a></p>{% endif %}

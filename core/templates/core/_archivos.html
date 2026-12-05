@@ -1,0 +1,8 @@
+{# Zona de archivos: el input cubre la caja entera, así tocar, teclear y arrastrar funcionan sin código. #}
+<div class="archivos">
+  <input type="file" id="{{ id }}" name="{{ name }}" accept="{{ accept }}"{% if multiple %} multiple{% endif %} required aria-describedby="{{ id }}-ayuda"{% if foco %} autofocus{% endif %}>
+  {% include "core/_icono_subir.html" %}
+  <label for="{{ id }}">{% if multiple %}Elegí los archivos o arrastralos acá{% else %}Elegí el archivo o arrastralo acá{% endif %}</label>
+  <small id="{{ id }}-ayuda">{{ ayuda }}</small>
+  <ul class="elegidos" aria-live="polite"></ul>
+</div>

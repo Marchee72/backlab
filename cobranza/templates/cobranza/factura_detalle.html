@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% load formatos %}
 {% block titulo %}Factura {{ factura.numero }}{% endblock %}
+{% block volver %}{% url 'cobranza:facturas' as destino %}{% include "core/_volver.html" %}{% endblock %}
 {% block contenido %}
-<h1 class="titulo-grande">Factura {{ factura.numero }}</h1>
+<div class="encabezado">
+  <h1 class="titulo-grande">Factura {{ factura.numero }}</h1>
+  <p><button class="boton" type="button" data-abrir="nuevo-movimiento">Cargar movimiento</button>
+  <button class="boton suave" type="button" data-abrir="datos-factura">Editar datos</button></p>
+</div>
 <p class="nota">{{ factura.obra_social.nombre }} · {{ factura.profesional_nombre }} · período {{ factura.periodo|date:"m/Y" }}</p>
-<p class="acciones"><a href="{% url 'cobranza:facturas' %}">Volver a facturas</a></p>
 <p class="cifra-media">{{ factura.total|pesos }}</p>
 <p>
-  <b>{{ estado.etiqueta }}</b>{% if estado.vieja %} · <b class="vencido">Vieja ({{ estado.dias }} días)</b>{% endif %}
+  <span class="chip {% if estado.estado == 'COBRADA' %}completo{% elif estado.estado == 'PARCIAL' %}parcial{% else %}neutro{% endif %}">{{ estado.etiqueta }}</span>{% if estado.vieja %} <span class="chip vencida-p">Vieja ({{ estado.dias }} días)</span>{% endif %}
   · cobrado <span class="cobrado">{{ estado.cobrado|pesos }}</span>
   {% if estado.debitado %}· debitado {{ estado.debitado|pesos }}{% endif %}
   · saldo <b>{{ estado.saldo|pesos }}</b>
@@ -22,22 +26,30 @@
 </table></div>
 {% else %}<p class="nota">Todavía no hay movimientos.</p>{% endif %}
 
-<h2 class="etiqueta">Cargar movimiento manual</h2>
-<form class="formulario" method="post" action="{% url 'cobranza:movimiento' factura.pk %}">{% csrf_token %}
-  <label for="m-tipo">Tipo</label>
-  <select id="m-tipo" name="tipo">{% for t in tipos %}<option>{{ t }}</option>{% endfor %}</select>
-  <label for="m-fecha">Fecha</label><input type="date" id="m-fecha" name="fecha" required>
-  <label for="m-importe">Importe</label><input type="text" id="m-importe" name="importe" inputmode="decimal" placeholder="1.234,56" required>
-  <label for="m-nota">Nota (obligatoria)</label><input type="text" id="m-nota" name="nota" required maxlength="200">
-  <div><button class="boton" type="submit">Cargar movimiento</button></div>
-</form>
+<dialog class="ventana" id="nuevo-movimiento" aria-labelledby="nuevo-movimiento-titulo">
+  <div class="ventana-tope"><h2 id="nuevo-movimiento-titulo">Cargar movimiento</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+  <div class="ventana-cuerpo">
+  <p class="nota">Factura {{ factura.numero }} · saldo {{ estado.saldo|pesos }}</p>
+  <form class="campos" method="post" action="{% url 'cobranza:movimiento' factura.pk %}">{% csrf_token %}
+    <label>Tipo <select name="tipo" autofocus>{% for t in tipos %}<option>{{ t }}</option>{% endfor %}</select></label>
+    <label>Fecha <input type="date" name="fecha" required></label>
+    <label class="entero">Importe <input type="text" name="importe" inputmode="decimal" placeholder="1.234,56" required></label>
+    <label class="entero">Nota (obligatoria) <input type="text" name="nota" required maxlength="200" placeholder="De dónde sale el movimiento"></label>
+    <div class="pie entero"><button class="boton" type="submit">Cargar movimiento</button></div>
+  </form>
+  </div>
+</dialog>
 
-<h2 class="etiqueta">Datos de la factura</h2>
-<form class="formulario" method="post" action="{% url 'cobranza:factura_datos' factura.pk %}">{% csrf_token %}
-  <label for="d-fecha">Fecha de recepción</label><input type="date" id="d-fecha" name="fecha_recepcion" value="{{ factura.fecha_recepcion|date:'Y-m-d' }}" required>
-  <label for="d-obs">Observaciones</label><textarea id="d-obs" name="observaciones" rows="3">{{ factura.observaciones }}</textarea>
-  <div><button class="boton" type="submit">Guardar</button></div>
-</form>
+<dialog class="ventana" id="datos-factura" aria-labelledby="datos-factura-titulo">
+  <div class="ventana-tope"><h2 id="datos-factura-titulo">Datos de la factura</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+  <div class="ventana-cuerpo">
+  <form class="campos" method="post" action="{% url 'cobranza:factura_datos' factura.pk %}">{% csrf_token %}
+    <label class="entero">Fecha de recepción <input type="date" name="fecha_recepcion" value="{{ factura.fecha_recepcion|date:'Y-m-d' }}" required autofocus></label>
+    <label class="entero">Observaciones <textarea name="observaciones" rows="4">{{ factura.observaciones }}</textarea></label>
+    <div class="pie entero"><button class="boton" type="submit">Guardar</button></div>
+  </form>
+  </div>
+</dialog>
 
 <h2 class="etiqueta">Renglones que no cierran</h2>
 {% if grupos %}
@@ -51,14 +63,21 @@
     <td class="derecha">{{ g.cantidad }}</td>
     <td class="derecha">{{ g.ub_esperada|default_if_none:"—" }}</td>
     <td class="derecha">{{ g.ub_implicita|floatformat:4|default:"—" }}</td>
-    <td>
+    <td><div class="botones">
       <form method="post" action="{% url 'cobranza:crear_excepcion' factura.pk g.codigo %}">{% csrf_token %}{% if g.ub_implicita is not None %}<input type="hidden" name="ub" value="{{ g.ub_implicita|stringformat:"s" }}">{% endif %}
-        <button class="enlace" type="submit">Crear excepción</button></form>
-      <form method="post" action="{% url 'cobranza:error_ctb' factura.pk g.codigo %}">{% csrf_token %}{% if g.ub_implicita is not None %}<input type="hidden" name="ub" value="{{ g.ub_implicita|stringformat:"s" }}">{% endif %}
-        <label class="nota" for="nota-{{ k }}">Nota</label>
-        <input type="text" id="nota-{{ k }}" name="nota" required maxlength="200">
-        <button class="enlace" type="submit">Es error del CTB</button></form>
-    </td>
+        <button class="accion" type="submit">Crear excepción</button></form>
+      <button class="accion" type="button" data-abrir="error-ctb-{{ k }}">Es error del CTB</button>
+      <dialog class="ventana" id="error-ctb-{{ k }}" aria-labelledby="error-ctb-{{ k }}-titulo">
+        <div class="ventana-tope"><h2 id="error-ctb-{{ k }}-titulo">Código {{ g.codigo }}: error del CTB</h2><form method="dialog"><button class="cerrar">Cerrar</button></form></div>
+        <div class="ventana-cuerpo">
+        <p class="nota">{{ g.descripcion }}</p>
+        <form class="campos" method="post" action="{% url 'cobranza:error_ctb' factura.pk g.codigo %}">{% csrf_token %}{% if g.ub_implicita is not None %}<input type="hidden" name="ub" value="{{ g.ub_implicita|stringformat:"s" }}">{% endif %}
+          <label class="entero">Nota <input type="text" name="nota" required maxlength="200" autofocus></label>
+          <div class="pie entero"><button class="boton" type="submit">Marcar error del CTB</button></div>
+        </form>
+        </div>
+      </dialog>
+    </div></td>
   </tr>
   {% endwith %}{% endfor %}
   </tbody>

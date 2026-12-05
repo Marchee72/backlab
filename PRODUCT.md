@@ -23,7 +23,6 @@ Python 3.11 + Django 5.2, PostgreSQL in production (SQLite in development and te
 It reads the files the lab already receives, computes what each billed test should have cost, follows every invoice until it is fully paid, and shows margins per test and per insurer.
 
 Success means:
-- billing and payment errors by the CTB or the insurers are caught before the 60-day claim window closes;
 - monthly loading takes less work than the Excel did.
 
 ## Positioning

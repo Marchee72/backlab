@@ -4,39 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titulo %}Inicio{% endblock %} · backlab · {{ laboratorio.nombre }}</title>
+<link rel="preload" href="{% static 'core/fonts/HankenGrotesk-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{% static 'core/backlab.css' %}">
-<script src="{% static 'core/un-envio.js' %}" defer></script>
+<link rel="expect" href="#listo" blocking="render">
 </head>
 <body>
-<header class="membrete">
-  <div class="marca">
-    {% if laboratorio.tiene_logo %}<img class="logo" src="{% url 'core:logo' %}" alt="">{% else %}<span class="logo logo-iniciales" aria-hidden="true">{{ laboratorio.iniciales }}</span>{% endif %}
-    <div class="nombre"><b>{{ laboratorio.nombre }}</b><span>backlab</span></div>
-  </div>
-  {% if user.is_authenticated %}
-  <input type="checkbox" id="menu-toggle" class="menu-toggle">
-  <label for="menu-toggle" class="menu-boton">Menú</label>
-  <nav class="menu" aria-label="Principal">
-    {% with actual=request.resolver_match.url_name %}
-    <a href="{% url 'inicio' %}"{% if actual == 'inicio' %} class="on" aria-current="page"{% endif %}>Inicio</a>
-    <a href="{% url 'cobranza:facturas' %}"{% if request.resolver_match.app_name == 'cobranza' and 'recibo' not in actual %} class="on" aria-current="page"{% endif %}>Facturas</a>
-    <a href="{% url 'cobranza:subir_recibo' %}"{% if 'recibo' in actual %} class="on" aria-current="page"{% endif %}>Recibos</a>
-    <a href="{% url 'control:diferencias' %}"{% if request.resolver_match.app_name == 'control' %} class="on" aria-current="page"{% endif %}>Diferencias{% if pendientes %} <small class="cuenta" title="{{ pendientes }} diferencias pendientes">{{ pendientes }}<span class="oculto"> diferencias pendientes</span></small>{% endif %}</a>
-    <a href="{% url 'pacientes:lista' %}"{% if request.resolver_match.app_name == 'pacientes' and 'deriv' not in actual %} class="on" aria-current="page"{% endif %}>Pacientes</a>
-    <a href="{% url 'pacientes:derivaciones' %}"{% if 'deriv' in actual %} class="on" aria-current="page"{% endif %}>Derivaciones</a>
-    <a href="{% url 'metricas:resumen' %}"{% if request.resolver_match.app_name == 'metricas' %} class="on" aria-current="page"{% endif %}>Métricas</a>
-    <a href="{% url 'precios:presupuesto' %}"{% if actual == 'presupuesto' %} class="on" aria-current="page"{% endif %}>Presupuesto</a>
-    <a href="{% url 'precios:subir_turner' %}"{% if 'turner' in actual %} class="on" aria-current="page"{% endif %}>Turner</a>
-    <a href="/admin/">Configuración</a>
-    {% endwith %}
-  </nav>
-  <form class="usuario" method="post" action="{% url 'logout' %}">{% csrf_token %}
-    <span>{{ user.get_username }}</span> <button type="submit">Salir</button>
-  </form>
-  {% endif %}
-</header>
+{% include "core/_membrete.html" with actual=request.resolver_match.url_name %}
 <main class="pagina{% block clase_pagina %}{% endblock %}">
+{% block volver %}{% include "core/_volver.html" %}{% endblock %}
 {% for m in messages %}<p class="mensaje{% if m.tags %} {{ m.tags }}{% endif %}" role="status">{{ m }}</p>{% endfor %}{% block contenido %}{% endblock %}</main>
+<script src="{% static 'core/un-envio.js' %}"></script>
+<script src="{% static 'core/volver.js' %}"></script>
+<script src="{% static 'core/formularios.js' %}"></script>
+<script src="{% static 'core/tablas.js' %}"></script>
 {% block scripts %}{% endblock %}
+<span id="listo" hidden></span>
 </body>
 </html>

@@ -1,355 +1,297 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T22:42:35+00:00",
+  "generatedAt": "2026-12-04T20:13:05-03:00",
   "title": "Design System: backlab",
   "extensions": {
     "colorMeta": {
-      "noche": {
+      "boton": {
         "role": "primary",
-        "displayName": "Night Letterhead",
-        "canonical": "#14243B",
+        "displayName": "Pharmacy Orange Fill",
+        "canonical": "#CC3300",
         "tonalRamp": [
-          "oklch(15% 0.016 257)",
-          "oklch(26% 0.026 257)",
-          "oklch(38% 0.035 257)",
-          "oklch(49% 0.044 257)",
-          "oklch(61% 0.044 257)",
-          "oklch(72% 0.035 257)",
-          "oklch(84% 0.026 257)",
-          "oklch(95% 0.016 257)"
+          "oklch(18% 0.06 34)",
+          "oklch(29% 0.11 34)",
+          "oklch(42% 0.16 34)",
+          "oklch(55% 0.19 34)",
+          "oklch(65% 0.19 34)",
+          "oklch(76% 0.14 34)",
+          "oklch(87% 0.07 34)",
+          "oklch(95% 0.03 34)"
         ]
       },
       "accion": {
         "role": "primary",
-        "displayName": "Press Blue",
-        "canonical": "#1E5BB8",
+        "displayName": "Action Orange Ink",
+        "canonical": "#C22F00",
         "tonalRamp": [
-          "oklch(15% 0.053 259)",
-          "oklch(26% 0.084 259)",
-          "oklch(38% 0.114 259)",
-          "oklch(49% 0.145 259)",
-          "oklch(61% 0.145 259)",
-          "oklch(72% 0.114 259)",
-          "oklch(84% 0.084 259)",
-          "oklch(95% 0.053 259)"
+          "oklch(17% 0.06 33)",
+          "oklch(28% 0.11 33)",
+          "oklch(40% 0.16 33)",
+          "oklch(53% 0.19 33)",
+          "oklch(64% 0.18 33)",
+          "oklch(75% 0.13 33)",
+          "oklch(86% 0.07 33)",
+          "oklch(95% 0.03 33)"
         ]
       },
-      "sello": {
-        "role": "secondary",
-        "displayName": "Stamp Violet",
-        "canonical": "#5B3FA8",
+      "resalte": {
+        "role": "primary",
+        "displayName": "Signal Orange",
+        "canonical": "#FF3D00",
         "tonalRamp": [
-          "oklch(15% 0.054 291)",
-          "oklch(26% 0.084 291)",
-          "oklch(38% 0.115 291)",
-          "oklch(49% 0.145 291)",
-          "oklch(61% 0.145 291)",
-          "oklch(72% 0.115 291)",
-          "oklch(84% 0.084 291)",
-          "oklch(95% 0.054 291)"
+          "oklch(20% 0.07 34)",
+          "oklch(32% 0.13 34)",
+          "oklch(46% 0.19 34)",
+          "oklch(62% 0.24 34)",
+          "oklch(71% 0.21 34)",
+          "oklch(80% 0.14 34)",
+          "oklch(89% 0.07 34)",
+          "oklch(96% 0.03 34)"
         ]
+      },
+      "titulo": {
+        "role": "primary",
+        "displayName": "Deep Terracotta Title",
+        "canonical": "#8F2300",
+        "tonalRamp": [
+          "oklch(15% 0.05 33)",
+          "oklch(25% 0.09 33)",
+          "oklch(38% 0.13 33)",
+          "oklch(47% 0.15 33)",
+          "oklch(60% 0.13 33)",
+          "oklch(73% 0.09 33)",
+          "oklch(86% 0.05 33)",
+          "oklch(95% 0.02 33)"
+        ]
+      },
+      "tibio": {
+        "role": "primary",
+        "displayName": "Warm Control Wash",
+        "canonical": "#FFE4D9",
+        "tonalRamp": [
+          "oklch(20% 0.03 38)",
+          "oklch(32% 0.05 38)",
+          "oklch(46% 0.06 38)",
+          "oklch(60% 0.06 38)",
+          "oklch(73% 0.06 38)",
+          "oklch(84% 0.05 38)",
+          "oklch(93% 0.04 38)",
+          "oklch(97% 0.02 38)"
+        ]
+      },
+      "tibio-borde": {
+        "role": "primary",
+        "displayName": "Warm Control Border",
+        "canonical": "#FFD0BE"
+      },
+      "resalte-suave": {
+        "role": "primary",
+        "displayName": "Soft Orange Tint",
+        "canonical": "#FFEBE4"
       },
       "cobrado": {
         "role": "tertiary",
         "displayName": "Collected Green",
         "canonical": "#0F6E4E",
         "tonalRamp": [
-          "oklch(15% 0.032 164)",
-          "oklch(26% 0.051 164)",
-          "oklch(38% 0.070 164)",
-          "oklch(49% 0.088 164)",
-          "oklch(61% 0.088 164)",
-          "oklch(72% 0.070 164)",
-          "oklch(84% 0.051 164)",
-          "oklch(95% 0.032 164)"
+          "oklch(16% 0.04 164)",
+          "oklch(27% 0.07 164)",
+          "oklch(39% 0.09 164)",
+          "oklch(48% 0.10 164)",
+          "oklch(61% 0.10 164)",
+          "oklch(74% 0.07 164)",
+          "oklch(86% 0.04 164)",
+          "oklch(95% 0.02 164)"
         ]
       },
       "vencido": {
         "role": "tertiary",
-        "displayName": "Overdue Red",
-        "canonical": "#B3261E",
+        "displayName": "Overdue Crimson",
+        "canonical": "#A3004F",
         "tonalRamp": [
-          "oklch(15% 0.059 29)",
-          "oklch(26% 0.093 29)",
-          "oklch(38% 0.127 29)",
-          "oklch(49% 0.161 29)",
-          "oklch(61% 0.161 29)",
-          "oklch(72% 0.127 29)",
-          "oklch(84% 0.093 29)",
-          "oklch(95% 0.059 29)"
+          "oklch(16% 0.06 355)",
+          "oklch(27% 0.11 355)",
+          "oklch(39% 0.15 355)",
+          "oklch(47% 0.18 355)",
+          "oklch(60% 0.16 355)",
+          "oklch(74% 0.11 355)",
+          "oklch(87% 0.05 355)",
+          "oklch(95% 0.02 355)"
         ]
       },
-      "papel": {
+      "tinta": {
         "role": "neutral",
-        "displayName": "Pad Paper",
-        "canonical": "#FBFCFE",
+        "displayName": "Warm Charcoal Ink",
+        "canonical": "#1A1917",
         "tonalRamp": [
-          "oklch(15% 0.001 265)",
-          "oklch(26% 0.001 265)",
-          "oklch(38% 0.002 265)",
-          "oklch(49% 0.003 265)",
-          "oklch(61% 0.003 265)",
-          "oklch(72% 0.002 265)",
-          "oklch(84% 0.001 265)",
-          "oklch(95% 0.001 265)"
-        ]
-      },
-      "renglon": {
-        "role": "neutral",
-        "displayName": "Faint Rule",
-        "canonical": "#E4ECF4",
-        "tonalRamp": [
-          "oklch(15% 0.005 248)",
-          "oklch(26% 0.007 248)",
-          "oklch(38% 0.010 248)",
-          "oklch(49% 0.012 248)",
-          "oklch(61% 0.012 248)",
-          "oklch(72% 0.010 248)",
-          "oklch(84% 0.007 248)",
-          "oklch(95% 0.005 248)"
-        ]
-      },
-      "regla": {
-        "role": "neutral",
-        "displayName": "Firm Rule",
-        "canonical": "#C9D6E3",
-        "tonalRamp": [
-          "oklch(15% 0.008 248)",
-          "oklch(26% 0.012 248)",
-          "oklch(38% 0.016 248)",
-          "oklch(49% 0.021 248)",
-          "oklch(61% 0.021 248)",
-          "oklch(72% 0.016 248)",
-          "oklch(84% 0.012 248)",
-          "oklch(95% 0.008 248)"
+          "oklch(15% 0.004 80)",
+          "oklch(24% 0.005 80)",
+          "oklch(37% 0.006 80)",
+          "oklch(50% 0.007 80)",
+          "oklch(63% 0.007 80)",
+          "oklch(76% 0.006 80)",
+          "oklch(88% 0.005 80)",
+          "oklch(96% 0.004 80)"
         ]
       },
       "tinta-suave": {
         "role": "neutral",
-        "displayName": "Soft Ink",
-        "canonical": "#4A5B72",
-        "tonalRamp": [
-          "oklch(15% 0.014 256)",
-          "oklch(26% 0.023 256)",
-          "oklch(38% 0.031 256)",
-          "oklch(49% 0.039 256)",
-          "oklch(61% 0.039 256)",
-          "oklch(72% 0.031 256)",
-          "oklch(84% 0.023 256)",
-          "oklch(95% 0.014 256)"
-        ]
+        "displayName": "Soft Warm Ink",
+        "canonical": "#66635C"
+      },
+      "papel": {
+        "role": "neutral",
+        "displayName": "Warm Pharmacy Paper",
+        "canonical": "#F1F0ED"
+      },
+      "gris": {
+        "role": "neutral",
+        "displayName": "Table Head Grey",
+        "canonical": "#E8E6E1"
+      },
+      "linea": {
+        "role": "neutral",
+        "displayName": "Row Hairline",
+        "canonical": "#ECEAE5"
+      },
+      "regla": {
+        "role": "neutral",
+        "displayName": "Container Rule",
+        "canonical": "#DCD9D2"
+      },
+      "campo-borde": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "canonical": "#B5B0A6"
       },
       "blanco": {
         "role": "neutral",
-        "displayName": "White",
+        "displayName": "Pure White",
         "canonical": "#FFFFFF"
       }
     },
     "typographyMeta": {
-      "display": {
-        "displayName": "Page Title",
-        "purpose": "One per page; 34px on phones."
-      },
-      "headline": {
-        "displayName": "Lead Figure",
-        "purpose": "The one large figure of a block."
-      },
-      "title": {
-        "displayName": "Supporting Figure",
-        "purpose": "Secondary figures beside the lead."
-      },
-      "body": {
-        "displayName": "Body",
-        "purpose": "Tables, forms, text."
-      },
-      "note": {
-        "displayName": "Note",
-        "purpose": "Soft-ink source lines and captions."
-      },
-      "label": {
-        "displayName": "Block Label",
-        "purpose": "Uppercase tracked block heading; the heading itself, never an eyebrow."
-      },
-      "table-head": {
-        "displayName": "Table Head",
-        "purpose": "Uppercase soft-ink column heads."
-      }
+      "display": { "displayName": "Inicio Total", "purpose": "Main hero total on Inicio money sheet." },
+      "headline": { "displayName": "Lead Figure", "purpose": "Primary KPI figure." },
+      "title": { "displayName": "Screen Title", "purpose": "One H1 per screen in titulo colour." },
+      "figure": { "displayName": "Card KPI Figure", "purpose": "Metric card figures in Resumen." },
+      "section": { "displayName": "Section Heading", "purpose": "Major table or section heading." },
+      "box-heading": { "displayName": "Box Heading", "purpose": "Chart box or drawer title." },
+      "body": { "displayName": "Body & Table Data", "purpose": "Tabular numerals across tables and forms." },
+      "label": { "displayName": "Control Label", "purpose": "Buttons, nav items, sub-menu tabs." },
+      "note": { "displayName": "Note & Caption", "purpose": "Source notes, helper text, table footers." },
+      "small": { "displayName": "Chip & Filter Label", "purpose": "Status pills, percentages, compact filter labels." },
+      "count": { "displayName": "Counter Badge", "purpose": "Open differences badge and active filter count." }
     },
     "shadows": [],
-    "motion": [],
-    "breakpoints": [
+    "motion": [
       {
-        "name": "phone",
-        "value": "600px",
-        "purpose": "max-width; single column, folded today list, plain paper"
-      },
-      {
-        "name": "menu-collapse",
-        "value": "1100px",
-        "purpose": "max-width; nav behind Menú, home stacks"
-      },
-      {
-        "name": "desk-full",
-        "value": "1101px",
-        "purpose": "min-width; one 64px letterhead row, pad reaches the fold"
-      },
-      {
-        "name": "desk-narrow",
-        "value": "1365px",
-        "purpose": "max-width; tighter nav"
-      },
-      {
-        "name": "min-supported",
-        "value": "360px",
-        "purpose": "no page-level horizontal scroll"
+        "name": "llega",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Exponential ease-out for drawers, popovers, view transitions, and hover feedback (strictly under prefers-reduced-motion: no-preference)."
       }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "600px", "purpose": "max-width; bottom-sheet drawers, single-column forms, 0px overflow." },
+      { "name": "inicio-stack", "value": "860px", "purpose": "max-width; Inicio stacks money sheet above Cargar." },
+      { "name": "grid-collapse", "value": "960px", "purpose": "max-width; 2-up chart grids collapse to 1 column." },
+      { "name": "menu-fold", "value": "1180px", "purpose": "max-width; top nav folds behind Menú pill." },
+      { "name": "nav-tight", "value": "1360px", "purpose": "max-width; tighter top nav spacing." }
     ]
   },
   "components": [
     {
-      "name": "Primary Button",
+      "name": "Primary Pill Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Square press-blue action for submits and confirmations.",
-      "html": "<button class=\"ds-boton\">Confirmar</button>",
-      "css": ".ds-boton { font-family: var(--fuente); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; padding: 10px 16px; background: var(--accion); color: #fff; border: 0; border-radius: 0; cursor: pointer; } .ds-boton:focus-visible { outline: 3px solid var(--accion); outline-offset: 2px; }"
+      "description": "Primary action pill in boton orange with white bold text.",
+      "html": "<button class=\"ds-boton\">Guardar movimiento</button>",
+      "css": ".ds-boton { font-family: var(--fuente); font-size: 14px; font-weight: 700; padding: 9px 20px; background: var(--boton); color: #fff; border: 0; border-radius: 99px; cursor: pointer; transition: background-color .15s var(--llega); } .ds-boton:hover { background: var(--accion); } .ds-boton:focus-visible { outline: 3px solid var(--resalte); outline-offset: 2px; }"
     },
     {
-      "name": "Link Button",
+      "name": "Soft & Outlined Buttons",
       "kind": "button",
-      "refersTo": "button-link",
-      "description": "Text-only secondary action, underlined press blue.",
-      "html": "<button class=\"ds-enlace\">Ver</button>",
-      "css": ".ds-enlace { font-family: var(--fuente); font-variant-numeric: tabular-nums; font-size: 14px; background: none; border: 0; padding: 0; font-weight: 600; color: var(--accion); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; } .ds-enlace:focus-visible { outline: 3px solid var(--accion); outline-offset: 2px; }"
+      "refersTo": "button-soft",
+      "description": "Secondary soft-tinted pill and outlined neutral pill for export or cancel.",
+      "html": "<div class=\"ds-row\"><button class=\"ds-suave\">Subir recibos</button><button class=\"ds-linea\">Exportar a Excel</button></div>",
+      "css": ".ds-row { display: flex; gap: 8px; font-family: var(--fuente); } .ds-suave { font: 700 14px var(--fuente); padding: 9px 20px; background: var(--resalte-suave); color: var(--accion); border: 0; border-radius: 99px; cursor: pointer; } .ds-suave:hover { background: #FFDDD1; } .ds-linea { font: 700 14px var(--fuente); padding: 8px 20px; background: #fff; color: var(--tinta); border: 1px solid var(--campo-borde); border-radius: 99px; cursor: pointer; } .ds-linea:hover { background: var(--resalte-suave); border-color: var(--boton); color: var(--accion); }"
     },
     {
-      "name": "Text Field",
+      "name": "Text & Select Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "Square field with a soft-ink border on white.",
-      "html": "<label class=\"ds-campo\">Número de factura<input type=\"text\" value=\"70600\"></label>",
-      "css": ".ds-campo { font-family: var(--fuente); font-variant-numeric: tabular-nums; display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: var(--noche); max-width: 320px; } .ds-campo input { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid var(--tinta-suave); border-radius: 0; background: #fff; color: var(--noche); } .ds-campo input:focus-visible { outline: 3px solid var(--accion); outline-offset: 2px; }"
+      "description": "9px rounded field with subtle warm border, custom select chevron, and orange focus ring.",
+      "html": "<label class=\"ds-campo\">Obra social<select><option>PAMI</option><option>IAPOS</option></select></label>",
+      "css": ".ds-campo { display: grid; gap: 5px; font: 600 13px var(--fuente); color: var(--tinta); max-width: 280px; } .ds-campo select { font: 400 14px var(--fuente); min-height: 38px; padding: 8px 32px 8px 12px; border: 1px solid var(--campo-borde); border-radius: 9px; background: #fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%2366635C' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat right 11px center; appearance: none; color: var(--tinta); } .ds-campo select:focus { border-color: var(--boton); outline: 3px solid color-mix(in srgb, var(--resalte) 22%, transparent); }"
     },
     {
-      "name": "Letterhead",
+      "name": "Orange App Bar",
       "kind": "nav",
-      "refersTo": "letterhead",
-      "description": "Night band with lab logo tile, lab name and primary nav; current page underlined in white.",
-      "html": "<header class=\"ds-membrete\"><span class=\"ds-logo\">LB</span><span class=\"ds-nombre\"><b>Laboratorio</b><span>backlab</span></span><nav><a class=\"on\" href=\"#\">Inicio</a><a href=\"#\">Facturas</a><a href=\"#\">Diferencias <small>12</small></a></nav></header>",
-      "css": ".ds-membrete { font-family: var(--fuente); font-variant-numeric: tabular-nums; background: var(--noche); color: #fff; min-height: 64px; display: flex; align-items: center; gap: 16px; padding: 8px 32px; } .ds-logo { width: 40px; height: 40px; display: grid; place-items: center; background: var(--papel); color: var(--noche); font-weight: 800; font-size: 17px; } .ds-nombre b { display: block; font-size: 16px; line-height: 1.2; } .ds-nombre span { font-size: 12px; color: var(--regla); } .ds-membrete nav a { color: #fff; padding: 8px; font-weight: 500; font-size: 14px; text-decoration: none; border-bottom: 2px solid transparent; } .ds-membrete nav a:hover { border-bottom-color: var(--regla); } .ds-membrete nav a.on { font-weight: 700; border-bottom-color: #fff; } .ds-membrete nav a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; } .ds-membrete small { font-size: 11px; font-weight: 600; color: var(--regla); }"
+      "refersTo": "nav",
+      "description": "64px solid boton bar with circular lab logo, grouped links, white active pill, and difference counter.",
+      "html": "<header class=\"ds-membrete\"><span class=\"ds-logo\">LB</span><nav><a class=\"on\" href=\"#\">Facturas</a><a href=\"#\">Diferencias <small>12</small></a><a href=\"#\">Métricas</a></nav></header>",
+      "css": ".ds-membrete { font-family: var(--fuente); background: var(--boton); color: #fff; min-height: 60px; display: flex; align-items: center; gap: 14px; padding: 8px 20px; border-radius: 14px; } .ds-logo { width: 36px; height: 36px; border-radius: 50%; background: #fff; color: var(--accion); display: grid; place-items: center; font-weight: 800; font-size: 14px; } .ds-membrete nav { display: flex; gap: 4px; } .ds-membrete a { color: #fff; padding: 7px 12px; border-radius: 99px; font-weight: 500; font-size: 14px; text-decoration: none; } .ds-membrete a:hover { background: var(--accion); } .ds-membrete a.on { background: #fff; color: var(--accion); font-weight: 700; } .ds-membrete small { font-size: 11px; font-weight: 700; margin-left: 4px; padding: 1px 6px; border-radius: 99px; background: #fff; color: var(--accion); }"
     },
     {
-      "name": "Stamp",
+      "name": "Status & Margin Chips",
       "kind": "chip",
-      "refersTo": "stamp",
-      "description": "Tilted violet ink stamp for the claim deadline; green variant when nothing is due.",
-      "html": "<span class=\"ds-sello\">Reclamo hasta 01/02</span> <span class=\"ds-sello ds-sello-verde\">Nada para reclamar</span>",
-      "css": ".ds-sello { font-family: var(--fuente); font-variant-numeric: tabular-nums; display: inline-block; border: 2px solid var(--sello); color: var(--sello); padding: 3px 10px; font-weight: 800; letter-spacing: 1px; font-size: 12px; text-transform: uppercase; transform: rotate(-4deg); } .ds-sello-verde { border-color: var(--cobrado); color: var(--cobrado); }"
+      "refersTo": "chip",
+      "description": "Semantic pill chips for collection progress, margins, and alerts.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-chip ok\">Cobrada</span><span class=\"ds-chip par\">Parcial 95 %</span><span class=\"ds-chip ven\">Vieja</span><span class=\"ds-chip neu\">Pendiente</span></div>",
+      "css": ".ds-chips { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--fuente); font-variant-numeric: tabular-nums; } .ds-chip { display: inline-block; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 700; } .ds-chip.ok { background: #E2F0EA; color: var(--cobrado); } .ds-chip.par { background: var(--resalte-suave); color: var(--accion); } .ds-chip.ven { background: #F6E1EB; color: var(--vencido); } .ds-chip.neu { background: var(--gris); color: var(--tinta); }"
     },
     {
-      "name": "Partial Status",
-      "kind": "chip",
-      "refersTo": "status-partial",
-      "description": "Flat violet outline mark for partially paid invoices in tables.",
-      "html": "<span class=\"ds-parcial\">Parcial 95,0 %</span>",
-      "css": ".ds-parcial { font-family: var(--fuente); font-variant-numeric: tabular-nums; display: inline-block; color: var(--sello); font-weight: 700; font-size: 12px; letter-spacing: .5px; border: 1.5px solid var(--sello); padding: 2px 8px; text-transform: uppercase; white-space: nowrap; }"
-    },
-    {
-      "name": "Figure Block",
+      "name": "Compact Filter Toolbar",
       "kind": "custom",
-      "refersTo": "headline",
-      "description": "Uppercase label heading, one headline figure, soft-ink source note with links.",
-      "html": "<section class=\"ds-cifra\"><h2>Cómo va el mes</h2><p class=\"g\">$ 1.234.567,89</p><p class=\"n\">facturado · <a href=\"#\">8 facturas</a></p><h2>Ganancia</h2><p class=\"m\">≈ $ 456.789</p></section>",
-      "css": ".ds-cifra { font-family: var(--fuente); font-variant-numeric: tabular-nums; color: var(--noche); } .ds-cifra h2 { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--tinta-suave); } .ds-cifra p { margin: 0; } .ds-cifra .g { font-size: 40px; font-weight: 800; line-height: 1.1; letter-spacing: -.5px; } .ds-cifra .m { font-size: 24px; font-weight: 700; line-height: 1.2; } .ds-cifra .n { font-size: 13px; color: var(--tinta-suave); margin-bottom: 18px; } .ds-cifra a { color: var(--accion); text-underline-offset: 2px; }"
+      "refersTo": "card",
+      "description": "Warm tibio strip flush above tables with quick status pills, popover trigger badge, and / search.",
+      "html": "<div class=\"ds-filtros\"><button class=\"ds-p on\">Todas</button><button class=\"ds-p\">Parcial</button><button class=\"ds-pop\">Filtros <span>2</span></button><input class=\"ds-search\" type=\"search\" placeholder=\"Buscar en la tabla\"></div>",
+      "css": ".ds-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 14px; background: var(--tibio); border: 1px solid var(--tibio-borde); border-radius: 14px; font-family: var(--fuente); } .ds-p { border: 1px solid var(--tibio-borde); background: #fff; color: var(--tinta); font: 600 13px var(--fuente); padding: 6px 12px; border-radius: 99px; cursor: pointer; } .ds-p.on { background: var(--boton); border-color: var(--boton); color: #fff; font-weight: 700; } .ds-pop { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--campo-borde); background: #fff; color: var(--tinta); font: 700 13px var(--fuente); padding: 6px 12px; border-radius: 99px; cursor: pointer; } .ds-pop span { background: var(--boton); color: #fff; font-size: 11px; padding: 0 6px; border-radius: 99px; } .ds-search { margin-left: auto; border: 1px solid var(--campo-borde); border-radius: 99px; padding: 7px 14px; font: 14px var(--fuente); background: #fff; }"
     },
     {
-      "name": "Data Table",
-      "kind": "custom",
-      "refersTo": "table-cell",
-      "description": "Dense table: uppercase soft-ink head, faint row rules, right-aligned money, green collected and red negative.",
-      "html": "<table class=\"ds-tabla\"><thead><tr><th>Concepto</th><th class=\"d\">Importe</th></tr></thead><tbody><tr><td><a href=\"#\">Factura 70600</a></td><td class=\"d\">$ 170.689,35</td></tr><tr><td>Retenciones</td><td class=\"d\">-$ 22.775,31</td></tr><tr><td><b>Neto</b></td><td class=\"d\"><b class=\"c\">$ 147.914,04</b></td></tr></tbody></table>",
-      "css": ".ds-tabla { font-family: var(--fuente); font-variant-numeric: tabular-nums; font-size: 14px; width: 100%; border-collapse: collapse; color: var(--noche); background: var(--papel); } .ds-tabla th { font-size: 11.5px; color: var(--tinta-suave); text-align: left; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--regla); } .ds-tabla td { padding: 8px; border-bottom: 1px solid var(--renglon); } .ds-tabla .d { text-align: right; white-space: nowrap; } .ds-tabla .c { color: var(--cobrado); } .ds-tabla a { color: var(--accion); }"
-    },
-    {
-      "name": "Indications Pad",
-      "kind": "custom",
-      "refersTo": "body",
-      "description": "Numbered to-do list on the 34px ruled pad, each item with source, amount and one action.",
-      "html": "<ol class=\"ds-pad\"><li><div><b>Reclamar análisis cobrado dos veces</b><span>Obra social · factura 70600 · 23/10</span></div><div class=\"x\"><span class=\"amt\">$ 17.250,00</span><a href=\"#\">Ver renglones →</a></div></li><li><div><b>Revisar valor de U.B.</b><span>Obra social · 20 renglones</span></div><div class=\"x\"><span class=\"amt neg\">-$ 4.300,00</span><a href=\"#\">Abrir asistente →</a></div></li></ol>",
-      "css": ".ds-pad { font-family: var(--fuente); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--noche); list-style: none; counter-reset: i; margin: 0; padding: 0 16px; max-width: 520px; background: repeating-linear-gradient(var(--papel) 0 33px, var(--renglon) 33px 34px); } .ds-pad li { counter-increment: i; display: grid; grid-template-columns: 28px minmax(0,1fr) auto; gap: 0 10px; line-height: 34px; } .ds-pad li::before { content: counter(i) \")\"; font-weight: 700; color: var(--tinta-suave); } .ds-pad li::before, .ds-pad li > * { position: relative; top: 7px; } .ds-pad b { display: block; font-size: 15px; } .ds-pad span { display: block; color: var(--tinta-suave); font-size: 13px; } .ds-pad .x { display: flex; flex-direction: column; align-items: flex-end; } .ds-pad .amt { font-weight: 700; color: var(--noche); font-size: 14px; } .ds-pad .neg { color: var(--vencido); } .ds-pad a { color: var(--accion); font-weight: 600; font-size: 13px; text-decoration: none; } .ds-pad a:hover { text-decoration: underline; }"
+      "name": "KPI & Chart Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat 14px white container with 1px regla border and segmented metric switcher.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-top\"><b>Comparativa por obra social</b><span class=\"ds-sw\"><button class=\"on\">Ganancia $</button><button>Margen %</button></span></div><span class=\"ds-kpi\">≈ $ 2.653.527,74</span></div>",
+      "css": ".ds-card { background: #fff; border: 1px solid var(--regla); border-radius: 14px; padding: 16px 18px; font-family: var(--fuente); font-variant-numeric: tabular-nums; max-width: 420px; } .ds-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 15px; } .ds-sw { display: inline-flex; background: var(--papel); border: 1px solid var(--regla); border-radius: 99px; padding: 3px; gap: 2px; } .ds-sw button { border: 0; background: transparent; padding: 4px 10px; border-radius: 99px; font: 600 12px var(--fuente); cursor: pointer; } .ds-sw button.on { background: var(--boton); color: #fff; } .ds-kpi { display: block; font-size: 26px; font-weight: 800; color: var(--cobrado); }"
     }
   ],
   "narrative": {
-    "northStar": "The Prescription Pad",
-    "overview": "Every screen is a sheet of cool, bright paper under a solid night-blue letterhead that carries the lab's own logo and name. The home screen reads like a pad on the desk: a numbered list of what to do today, ruled in faint blue lines, closed off by a tilted ink stamp, with the month's money set beside it in a few large figures. The rest of the app reuses the same paper, ink, rules and tables without the ruled pad.\n\nThe system is dense and quiet on purpose. Owners coming from Excel need tables they can scan, filter and copy, so the layout is flat, square and tabular. Colour is a vocabulary of meaning, not decoration: green is money that arrived, red is money that is late or lost, violet is a stamp that something changed or a claim is due, blue is something you can press. Everything else is ink on paper.\n\nHierarchy comes from type size and weight alone. Each block has one large figure; supporting figures step down in scale, never in colour or boxes. Charts are a second view of a table, never the only one.",
+    "northStar": "Modern pharmacy",
+    "overview": "Round, calm white surfaces on warm grey (papel), ink text (tinta), and a confident orange (boton / resalte) that anchors navigation, controls and actions. Chosen by the owners over a heavier industrial specimen look: keep it soft, dense where numbers live, and fast to operate on both desktop and phone. All tokens live in core/static/core/backlab.css and extend into Django admin via core/static/core/admin.css.",
     "keyCharacteristics": [
-      "Night-blue letterhead band, paper ground, ink-navy text.",
-      "Faint ruled lines only under the home screen's indications column, on a 34px rhythm.",
-      "Public Sans with tabular numerals everywhere.",
-      "One large figure per block; scale carries the hierarchy.",
-      "Square corners and flat surfaces; hairline rules separate, nothing floats.",
-      "Semantic colour only: collected, overdue, changed, clickable.",
-      "Every chart has its table and links through to the filtered list."
+      "Solid orange top bar (boton) with grouped navigation and a white pill for the current screen.",
+      "Flat white rounded containers (14px) separated by 1px rules (regla), never shadows or nested boxes.",
+      "Self-hosted Hanken Grotesk with tabular numerals everywhere; zero runtime CDN requests.",
+      "High-throughput Operate ergonomics: 60fps virtualized tables, compact filter bars with native popovers, right-side form drawers, and interactive Chart.js charts with cross-filtering."
     ],
     "rules": [
       {
-        "name": "The Meaning-Only Rule",
-        "body": "Green, red, violet and blue each mean one thing. If an element is not collected money, late or lost money, a changed state or deadline, or pressable, it is ink or soft ink.",
+        "name": "The Meaning-Only Money Rule",
+        "body": "Reserve orange for navigation, highlights and actions; keep green (cobrado) and crimson (vencido) strictly for monetary meaning.",
         "section": "colors"
-      },
-      {
-        "name": "The Ruled-Pad Rule",
-        "body": "The ruled lines appear only under the indications column on the home screen, on desktop and tablet. Other pages and the phone layout use plain paper with row dividers.",
-        "section": "colors"
-      },
-      {
-        "name": "The Tint-From-Paper Rule",
-        "body": "Tints are the semantic ink mixed into paper (7–8% for fills, 35% for borders), never a separate pastel token.",
-        "section": "colors"
-      },
-      {
-        "name": "The One Big Figure Rule",
-        "body": "Each block leads with one figure at headline size; every other figure in it is title size or smaller. Hierarchy never comes from colour, boxes or icons.",
-        "section": "typography"
       },
       {
         "name": "The Pasteable Money Rule",
-        "body": "Money reads `$ 1.234,56`. Negatives read `-$ 1.234,56` with an ASCII hyphen, never U+2212, so figures paste into a spreadsheet as numbers. Missing values read `—`. Approximate figures carry `≈` and round to whole pesos. Percentages read `35,2 %`. Server and chart formatting must produce the same strings.",
+        "body": "Format currency as $ 1.234,56, negatives as -$ 1.234,56 (ASCII hyphen), missing as —, approximate with ≈, and percentages as 35,2 %. Headings are the heading element itself — never an eyebrow label above another heading.",
         "section": "typography"
       },
       {
-        "name": "The Inside-Scroll Rule",
-        "body": "A table that can outgrow the viewport sits in a horizontal scroll container; the page itself never scrolls sideways at 360px.",
-        "section": "layout"
-      },
-      {
-        "name": "The Hairline Rule",
-        "body": "Separation is a 1px rule or white space. If something seems to need a shadow, it needs a rule.",
+        "name": "The Flat-By-Default Rule",
+        "body": "Surfaces are completely flat; 1px solid rules (regla, tibio-borde, linea) and tonal shifts (papel vs blanco vs tibio) create hierarchy. Never add drop shadows or nested boxes.",
         "section": "elevation"
-      },
-      {
-        "name": "The Square Corner Rule",
-        "body": "Border radius is 0 everywhere, including Chart.js bars (`borderRadius: 0`).",
-        "section": "shapes"
       }
     ],
     "dos": [
-      "**Do** set every surface on paper (`papel`) under the night letterhead, with ink text and Public Sans with tabular numerals.",
-      "**Do** give each block one headline-size figure and let scale carry the rest.",
-      "**Do** format money as `$ 1.234,56` and negatives as `-$ 1.234,56` with an ASCII hyphen; mark approximate figures with `≈`.",
-      "**Do** reserve green for collected money, red for overdue or lost money, violet for changed states and claim deadlines, and blue for anything pressable.",
-      "**Do** pair every chart with a `ver datos` table and make clicks open the filtered list.",
-      "**Do** wrap wide tables in the inside-scroll container and check every screen at 360px.",
-      "**Do** keep the letterhead one 64px row down to 1101px and collapse the nav behind \"Menú\" below that."
+      "**Do** use orange (`boton`, `accion`, `resalte`) for highlight, action, and focus; keep green (`cobrado`) and crimson (`vencido`) for money meaning.",
+      "**Do** keep one copy of each fact on a screen and keep a table flush with its toolbar/footer.",
+      "**Do** put all transitions and animations inside `@media (prefers-reduced-motion: no-preference)`."
     ],
     "donts": [
-      "**Don't** round any corner, chart bars included.",
-      "**Don't** use a coloured bar on one side of a box as an accent.",
-      "**Don't** use shadows; use a rule.",
-      "**Don't** use U+2212 or any non-ASCII minus in a money figure.",
-      "**Don't** colour text blue unless it is a link or control, or use green, red or violet for decoration or brand.",
-      "**Don't** draw the ruled pad anywhere except under the home screen's indications.",
-      "**Don't** load chart code from a CDN; use the vendored Chart.js."
+      "**Don't** put small white text on `resalte`; use `boton`.",
+      "**Don't** add shadows, nested boxes, coloured side bars, or uppercase tracked labels.",
+      "**Don't** load fonts or chart code from a CDN at runtime."
     ]
   }
 }

@@ -2,14 +2,29 @@
 {% load formatos %}
 {% block tabla %}
 {% if filas %}
-<p class="nota">Se filtra por la fecha de presentación al CTB (no por el período de la factura): pacientes de las presentaciones con fecha en el período, e importe liquidado según el cruce con las facturas.</p>
+{% if g_at %}
+<div class="grid-graficos uno">
+  <div class="grafico-caja">
+    <div class="grafico-tope">
+      <h2>Distribución por quién atendió</h2>
+      <div class="seg-switch" data-switch-para="cv-atendio" role="group" aria-label="Métrica">
+        <button type="button" class="activo" data-modo="0">Importe liquidado</button>
+        <button type="button" data-modo="1">Pacientes</button>
+      </div>
+    </div>
+    <div class="grafico"><canvas id="cv-atendio" data-grafico="barras" data-datos="datos-atendio" role="img" aria-label="Importe liquidado y pacientes presentados según quién atendió."></canvas></div>
+    {{ g_at|json_script:"datos-atendio" }}
+  </div>
+</div>
+{% endif %}
 <div class="tabla-scroll">
-<table>
+<table data-titulo="Resumen por quién atendió">
   <thead><tr><th>Atendió</th><th class="derecha">Pacientes presentados</th><th class="derecha">Importe liquidado</th></tr></thead>
   <tbody>
   {% for a in filas %}<tr><td>{{ a.etiqueta }}</td><td class="derecha">{{ a.pacientes }}</td><td class="derecha">{{ a.liquidado|pesos }}</td></tr>{% endfor %}
   </tbody>
 </table>
 </div>
+<p class="nota">Se filtra por la fecha de presentación al CTB (no por el período de la factura): pacientes de las presentaciones con fecha en el período, e importe liquidado según el cruce con las facturas.</p>
 {% else %}<p class="nota">No hay pacientes presentados en este período.</p>{% endif %}
 {% endblock %}

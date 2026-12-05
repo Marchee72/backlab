@@ -31,15 +31,23 @@ def nomenclador_vigente(fecha: date) -> tuple[NomencladorTurner | None, bool]:
     return n, n is not None
 
 
-def _costo(codigo_factura: str, relacion, n, aproximado: bool, items) -> Costo:
-    """Lógica única del costo. `items`: ítems del nomenclador `n` ordenados por `orden` (ABASEAR y ABASE comparten NBU: gana el primero del PDF)."""
+def _indices(items) -> tuple[dict, dict]:
+    """({código: ítem}, {nbu: ítem}) de ítems ordenados por `orden` (ABASEAR y ABASE comparten NBU: gana el primero del PDF).
+    Se arman una vez por nomenclador: rehacerlos por prestación era lo más lento de Inicio y de Métricas."""
+    por_codigo, por_nbu = {}, {}
+    for i in items:
+        por_codigo.setdefault(i.codigo, i)
+        por_nbu.setdefault(i.nbu, i)
+    return por_codigo, por_nbu
+
+
+def _costo(codigo_factura: str, relacion, n, aproximado: bool, indices) -> Costo:
+    """Lógica única del costo. `indices`: `_indices` de los ítems del nomenclador `n`."""
     if relacion and not relacion.codigo_turner and relacion.costo_estimado is not None:
         return Costo(relacion.costo_estimado, 'ESTIMADO', '', False)  # importe cargado a mano
     if n is None:
         return Costo(None, 'SIN_COSTO', '', False)
-    por_codigo = {}
-    for i in items:
-        por_codigo.setdefault(i.codigo, i)
+    por_codigo, por_nbu = indices
     if relacion and relacion.codigo_turner:
         item = por_codigo.get(relacion.codigo_turner)
         return Costo(item.precio if item else None, 'MANUAL', relacion.codigo_turner, aproximado)
@@ -47,8 +55,7 @@ def _costo(codigo_factura: str, relacion, n, aproximado: bool, items) -> Costo:
         codigos = [c.strip() for c in relacion.componentes.split(',') if c.strip()]
         faltan = any(c not in por_codigo for c in codigos)  # no se suma un conjunto parcial
         return Costo(None if faltan else sum(por_codigo[c].precio for c in codigos), 'ESTIMADO', '', aproximado)
-    nbu = '66' + codigo_factura
-    item = next((i for i in items if i.nbu == nbu), None)
+    item = por_nbu.get('66' + codigo_factura)
     if item:
         return Costo(item.precio, 'NBU', item.codigo, aproximado)
     return Costo(None, 'SIN_COSTO', '', False)
@@ -64,7 +71,7 @@ def costo_turner(codigo_factura: str, fecha: date) -> Costo:
     _validar(codigo_factura)
     relacion = RelacionTurner.objects.filter(codigo_factura=codigo_factura).first()
     n, aproximado = nomenclador_vigente(fecha)
-    return _costo(codigo_factura, relacion, n, aproximado, list(n.items.order_by('orden')) if n else [])
+    return _costo(codigo_factura, relacion, n, aproximado, _indices(n.items.order_by('orden') if n else []))
 
 
 def costos_turner(pares) -> dict:
@@ -79,8 +86,8 @@ def costos_turner(pares) -> dict:
         n = next((n for n in nomencladores if n.fecha <= fecha), None)
         return (n, False) if n else (nomencladores[-1], True) if nomencladores else (None, False)
     vigentes = {f: vigente(f) for f in {f for _, f in pares}}
-    items = {n.pk: list(n.items.order_by('orden')) for n in {n.pk: n for n, _ in vigentes.values() if n}.values()}  # una vez por nomenclador
-    return {(c, f): _costo(c, relaciones.get(c), *vigentes[f], items[vigentes[f][0].pk] if vigentes[f][0] else [])
+    indices = {n.pk: _indices(n.items.order_by('orden')) for n in {n.pk: n for n, _ in vigentes.values() if n}.values()}  # una vez por nomenclador
+    return {(c, f): _costo(c, relaciones.get(c), *vigentes[f], indices[vigentes[f][0].pk] if vigentes[f][0] else ({}, {}))
             for c, f in pares}
 
 

@@ -60,7 +60,7 @@
   <input type="hidden" name="archivo" value="{{ archivo.id }}">
   <div class="acciones">
     <button class="boton" type="submit">Confirmar</button>
-    <a href="{% url 'precios:subir_turner' %}">Cancelar</a>
+    <a class="boton linea" href="{% url 'precios:subir_turner' %}">Cancelar</a>
   </div>
 </form>
 {% endblock %}

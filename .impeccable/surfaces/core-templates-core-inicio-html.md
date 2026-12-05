@@ -23,7 +23,7 @@ No invoices: "Todavía no hay facturas cargadas" with a link to upload. Nothing 
 - Everything counts by invoice period; historic invoices from the Excel are included (Métricas still excludes them).
 - Pending equals the invoice list's balance; debits are shown as "Debitado" when there are any.
 - Chart.js, debt table, last receipt, payment behaviour, latest changes and the deadline disc left Inicio.
-- Analysis rankings (most requested, most and least profitable): top 5 with CSS bars over the whole history loaded from .TXT, fetched after the page loads (2026-12-05).
+- Analysis rankings (most requested, most and least profitable): top 5 with CSS bars over the whole history loaded from .TXT, fetched after the page loads (2026-12-05). Profit tabs rank by margin % (ganancia / facturado con costo) and show the total profit beside it; the tabs are one divided pill; bars draw left to right with a short stagger on arrival and on each tab change, reduced to a fade under reduced motion.
 - Last invoiced month is one line at the foot of the money sheet.
 
 ## Direction contract

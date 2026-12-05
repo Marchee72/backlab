@@ -121,12 +121,14 @@ class Puesto:
     largo: int  # barra, en % del mayor valor absoluto de su lista
     aproximado: bool
     negativo: bool
+    ganancia: Decimal | None = None  # en las de rentabilidad, junto al margen
 
 
-def _puestos(analisis, valor, importe=True) -> list[Puesto]:
+def _puestos(analisis, valor, con_costo=True) -> list[Puesto]:
     valores = [valor(a) for a in analisis]
     tope = max(map(abs, valores), default=0)
-    return [Puesto(a.codigo, a.descripcion, v, int(100 * abs(v) // tope) if tope else 0, importe and a.aproximado, v < 0)
+    return [Puesto(a.codigo, a.descripcion, v, int(100 * abs(v) // tope) if tope else 0, con_costo and a.aproximado,
+                   v < 0, a.ganancia_total if con_costo else None)
             for a, v in zip(analisis, valores)]
 
 
@@ -142,12 +144,13 @@ def rankings_inicio() -> dict | None:
     if not fs:
         return None
     pedidos = analisis_mas_pedidos(fs)
-    con_costo = sorted((a for a in pedidos if a.ganancia_total is not None), key=lambda a: a.codigo)
-    ganancia = lambda a: a.ganancia_total
+    # rentabilidad = margen (ganancia / facturado con costo); empates por código, como en Métricas
+    con_margen = sorted((a for a in pedidos if a.margen is not None), key=lambda a: a.codigo)
+    margen = lambda a: a.margen
     return {
         "desde": desde,
-        "pedidos": _puestos(pedidos[:5], lambda a: a.cantidad, importe=False),
-        "rentables": _puestos(sorted(con_costo, key=ganancia, reverse=True)[:5], ganancia),
-        "menos": _puestos(sorted(con_costo, key=ganancia)[:5], ganancia),
+        "pedidos": _puestos(pedidos[:5], lambda a: a.cantidad, con_costo=False),
+        "rentables": _puestos(sorted(con_margen, key=margen, reverse=True)[:5], margen),
+        "menos": _puestos(sorted(con_margen, key=margen)[:5], margen),
         "url_pedidos": reverse("metricas:rankings") + "?" + urlencode(meses),
         "url_analisis": reverse("metricas:analisis") + "?" + urlencode(meses)}

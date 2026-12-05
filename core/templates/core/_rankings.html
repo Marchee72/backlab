@@ -2,12 +2,13 @@
 <p class="nota desde">desde {{ r.desde|date:"F Y"|lower }}</p>
 <fieldset class="pestanas">
   <legend class="oculto">Qué ranking ver</legend>
-  <input type="radio" name="ranking" id="rk-pedidos" class="oculto" checked><label for="rk-pedidos">Más pedidos</label>
-  <input type="radio" name="ranking" id="rk-rentables" class="oculto"><label for="rk-rentables">Más rentables</label>
-  <input type="radio" name="ranking" id="rk-menos" class="oculto"><label for="rk-menos">Menos rentables</label>
+  <input type="radio" name="ranking" id="rk-pedidos" class="oculto" checked>
+  <input type="radio" name="ranking" id="rk-rentables" class="oculto">
+  <input type="radio" name="ranking" id="rk-menos" class="oculto">
+  <div class="seg-rk"><label for="rk-pedidos">Más pedidos</label><label for="rk-rentables">Más rentables</label><label for="rk-menos">Menos rentables</label></div>
   <div class="panel pedidos">{% include "core/_puestos.html" with puestos=r.pedidos %}<a href="{{ r.url_pedidos }}">Ver todo</a></div>
-  <div class="panel rentables">{% include "core/_puestos.html" with puestos=r.rentables en_pesos=True %}<a href="{{ r.url_analisis }}">Ver todo</a></div>
-  <div class="panel menos">{% include "core/_puestos.html" with puestos=r.menos en_pesos=True %}<a href="{{ r.url_analisis }}">Ver todo</a></div>
+  <div class="panel rentables">{% include "core/_puestos.html" with puestos=r.rentables margen=True %}<a href="{{ r.url_analisis }}">Ver todo</a></div>
+  <div class="panel menos">{% include "core/_puestos.html" with puestos=r.menos margen=True %}<a href="{{ r.url_analisis }}">Ver todo</a></div>
 </fieldset>
 {% else %}
 <p class="nota">Todavía no hay análisis cargados</p>

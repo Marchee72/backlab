@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from cobranza.models import Factura, Movimiento, Prestacion, Recibo
 from control.models import Diferencia
+from core.templatetags.formatos import pesos, porcentaje
 from core.inicio import estados_facturas, plata_por_periodo, rankings_inicio
 from metricas.calculos import analisis_mas_pedidos, filas
 from pacientes.models import Derivacion
@@ -149,7 +150,7 @@ def test_rankings_sin_ningun_costo(admin_client, factura, monkeypatch):
     assert admin_client.get(reverse("core:inicio_rankings")).content.decode().count("Ningún análisis con costo cargado") == 2
 
 
-def test_rankings_negativos_se_miden_por_su_monto(factura, monkeypatch):
+def test_rentabilidad_por_margen_y_negativos_por_su_valor(factura, monkeypatch):
     f = factura(date(2026, 10, 1), "300")
     for renglon, (codigo, importe) in enumerate((("0001", 10), ("0002", 90), ("0003", 200)), 1):
         Prestacion.objects.create(factura=f, renglon=renglon, fecha=f.periodo, orden="1", afiliado="1", codigo=codigo,
@@ -157,9 +158,10 @@ def test_rankings_negativos_se_miden_por_su_monto(factura, monkeypatch):
     monkeypatch.setattr("metricas.calculos.costos_turner",
                         lambda claves: {k: SimpleNamespace(importe=Decimal(100), tipo="", aproximado=k[0] == "0001",
                                                            codigo_turner="") for k in claves})
-    menos = rankings_inicio()["menos"]  # ganancias -90, -10 y +100
-    assert [(p.codigo, p.largo, p.negativo, p.aproximado) for p in menos] == [
-        ("0001", 90, True, True), ("0002", 10, True, False), ("0003", 100, False, False)]
+    r = rankings_inicio()  # ganancias -90, -10 y +100 → márgenes -900 %, -11,1 % y +50 %
+    assert [(p.codigo, p.largo, p.negativo, p.aproximado, p.ganancia) for p in r["menos"]] == [
+        ("0001", 100, True, True, -90), ("0002", 1, True, False, -10), ("0003", 5, False, False, 100)]
+    assert r["menos"][0].valor == -9 and [p.codigo for p in r["rentables"]] == ["0003", "0002", "0001"]
 
 
 @pytest.mark.lento
@@ -168,14 +170,15 @@ def test_rankings_iguales_a_metricas(admin_client, db_octubre):
     r = rankings_inicio()
     assert r["desde"] == date(2026, 10, 1)
     assert [p.codigo for p in r["pedidos"]] == [a.codigo for a in analisis_mas_pedidos(fs)[:5]]
-    gan = analisis_mas_pedidos(fs, "ganancia")
-    assert [p.codigo for p in r["rentables"]] == [a.codigo for a in gan[:5]]
-    con = sorted((a for a in gan if a.ganancia_total is not None), key=lambda a: a.ganancia_total)
-    assert [p.codigo for p in r["menos"]] == [a.codigo for a in con[:5]]
+    con = sorted((a for a in analisis_mas_pedidos(fs) if a.margen is not None), key=lambda a: a.codigo)
+    assert [(p.codigo, p.valor) for p in r["rentables"]] == [
+        (a.codigo, a.margen) for a in sorted(con, key=lambda a: a.margen, reverse=True)[:5]]
+    assert [p.codigo for p in r["menos"]] == [a.codigo for a in sorted(con, key=lambda a: a.margen)[:5]]
     assert r["menos"][0].negativo and r["menos"][0].largo == 100  # el que más pierde define la escala
     assert all(0 <= p.largo <= 100 for k in ("pedidos", "rentables", "menos") for p in r[k])
     html = admin_client.get(reverse("core:inicio_rankings")).content.decode()
-    assert "desde octubre 2026" in html
+    assert "desde octubre 2026" in html and porcentaje(r["rentables"][0].valor) in html
+    assert pesos(r["rentables"][0].ganancia, 0) in html
     assert ("≈" in html) == any(p.aproximado for k in ("rentables", "menos") for p in r[k])
     assert f'{reverse("metricas:rankings")}?desde=2026-10&amp;hasta=2026-10' in html
 

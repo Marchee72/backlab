@@ -308,20 +308,27 @@ details > summary { display: inline-block; list-style: none; cursor: pointer; fo
 details > summary::-webkit-details-marker { display: none; }
 details > summary:hover, details[open] > summary { background: var(--boton); color: #fff; }
 
-/* inicio: rankings de análisis; las pestañas son radios, sin JS */
+/* inicio: rankings de análisis; las pestañas son radios en una pastilla dividida, sin JS */
 .rankings { grid-area: rankings; align-self: start; min-width: 0; background: #fff; border: 1px solid var(--regla); border-radius: 14px; padding: 18px 28px 16px; }
 .rankings h2 { font-size: 16px; margin: 0; }
 .rankings .desde { margin: 0 0 10px; }
 .pestanas { display: flex; flex-wrap: wrap; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
-.pestanas label { cursor: pointer; font-size: 13px; font-weight: 700; padding: 6px 14px; border-radius: 99px; background: var(--gris); }
-.pestanas input:checked + label { background: var(--resalte-suave); color: var(--titulo); }
-.pestanas input:focus-visible + label { outline: 2px solid var(--boton); outline-offset: 2px; }
+.seg-rk { display: inline-flex; max-width: 100%; background: var(--papel); border: 1px solid var(--regla); border-radius: 99px; padding: 3px; gap: 2px; }
+.seg-rk label { cursor: pointer; font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 99px; color: var(--tinta); white-space: nowrap; }
+.seg-rk label:hover { color: var(--accion); }
+.pestanas input:nth-of-type(1):checked ~ .seg-rk label:nth-of-type(1), .pestanas input:nth-of-type(2):checked ~ .seg-rk label:nth-of-type(2), .pestanas input:nth-of-type(3):checked ~ .seg-rk label:nth-of-type(3) { background: var(--boton); color: #fff; font-weight: 700; }
+.pestanas input:nth-of-type(1):focus-visible ~ .seg-rk label:nth-of-type(1), .pestanas input:nth-of-type(2):focus-visible ~ .seg-rk label:nth-of-type(2), .pestanas input:nth-of-type(3):focus-visible ~ .seg-rk label:nth-of-type(3) { outline: 2px solid var(--boton); outline-offset: 2px; }
 .panel { display: none; width: 100%; min-width: 0; }
-.pestanas input:nth-of-type(1):checked ~ div:nth-of-type(1), .pestanas input:nth-of-type(2):checked ~ div:nth-of-type(2), .pestanas input:nth-of-type(3):checked ~ div:nth-of-type(3) { display: block; }
-.panel ol { list-style: none; margin: 8px 0 12px; padding: 0; }
-.panel li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(88px, auto); gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--linea); }
+/* los div hermanos: 1 es la pastilla, 2-4 los paneles */
+.pestanas input:nth-of-type(1):checked ~ .panel:nth-of-type(2), .pestanas input:nth-of-type(2):checked ~ .panel:nth-of-type(3), .pestanas input:nth-of-type(3):checked ~ .panel:nth-of-type(4) { display: block; }
+.leyenda-rk { margin: 10px 0 0; }
+.panel ol { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; column-gap: 12px; }
+/* subgrid: barras y cifras alineadas entre filas aunque cambie el ancho del número */
+.panel li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--linea); }
 .panel .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.panel li b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cifra-rk { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cifra-rk b.vencido { color: var(--vencido); }
+.cifra-rk small { font-size: 13px; color: var(--tinta-suave); }
 .riel-r i { display: block; height: 10px; min-width: 2px; border-radius: 99px; background: var(--resalte); }
 .rentables .riel-r i, .menos .riel-r i { background: var(--cobrado); }
 .menos .riel-r i.neg, .rentables .riel-r i.neg { background: var(--vencido); }
@@ -452,7 +459,13 @@ tr.urgente .chip.parcial, tr.vencida .chip.vencida-p { background: #fff; }
 @media (max-width: 860px) {
   .inicio { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "hoja" "rankings" "cargar"; }
   .rankings { padding: 16px; }
-  .panel li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .panel ol { grid-template-columns: minmax(0, 1fr) auto; }
+  .panel li { row-gap: 4px; }
+  /* la pastilla ocupa el ancho y se reparte; el monto va debajo del porcentaje para dejarle lugar al nombre */
+  .seg-rk { display: flex; width: 100%; }
+  .seg-rk label { flex: 1 1 auto; min-width: 0; text-align: center; font-size: 12px; padding: 6px 6px; white-space: normal; line-height: 1.2; }
+  .cifra-rk { flex-direction: column; align-items: flex-end; gap: 0; }
+  .cifra-rk small { font-size: 12px; }
   .panel .riel-r { grid-column: 1 / -1; grid-row: 2; }
   .hoja { padding: 18px 16px 4px; }
   .tope { padding: 0 16px; }
@@ -577,4 +590,11 @@ tr.urgente .chip.parcial, tr.vencida .chip.vencida-p { background: #fff; }
   .pagina-presupuesto { padding: 0; }
   .pagina-presupuesto .tabla-scroll { overflow: visible; border: 0; }
   th button::after { content: none; }
+}
+/* rankings del inicio: al llegar y al cambiar de pestaña, las barras se trazan de izquierda a derecha, una tras otra */
+@media (prefers-reduced-motion: no-preference) {
+  .panel .riel-r i { animation: llenar .6s var(--llega) calc(var(--i, 0) * 45ms) backwards; }
+  .panel .cifra-rk { animation: aparecer-rk .35s var(--llega) calc(120ms + var(--i, 0) * 45ms) both; }
+  .seg-rk label { transition: background-color .2s var(--llega), color .15s; }
+  @keyframes aparecer-rk { from { opacity: 0; } }
 }

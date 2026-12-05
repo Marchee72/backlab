@@ -5,8 +5,10 @@
 {% block extrahead %}{{ block.super }}
 <link rel="stylesheet" href="{% static 'core/backlab.css' %}">
 <link rel="stylesheet" href="{% static 'core/admin.css' %}">
+<script src="{% static 'core/admin-hija.js' %}"></script>
 <script src="{% static 'core/admin.js' %}" defer></script>
 <script src="{% static 'core/volver.js' %}" defer></script>
+<script src="{% static 'core/ventanas.js' %}" defer></script>
 {% endblock %}
 {# el menú de la app reemplaza al encabezado del admin; actual="" para no encender otra sección #}
 {% block header %}{% include "core/_membrete.html" with actual="" %}{% include "core/_volver.html" %}{% endblock %}

@@ -3,55 +3,37 @@
 {% block titulo %}Diferencias{% endblock %}
 {% block contenido %}
 <h1 class="titulo-grande">Diferencias</h1>
-<form class="filtros" method="get">
-  <fieldset class="estados"><legend>Estado</legend>
-    {% for e in estados %}<label class="check-pill"><input type="checkbox" name="estado" value="{{ e }}"{% if e in estados_sel %} checked{% endif %}> {{ e }}</label>{% endfor %}
-  </fieldset>
-  <button class="btn-popover" type="button" popovertarget="pop-filtros-dif">Filtros{% if n_filtros %} <span class="cuenta-filtros">{{ n_filtros }}</span>{% endif %}</button>
-  <button class="boton" type="submit">Filtrar</button>
-  <div id="pop-filtros-dif" class="pop-filtros" popover>
-    <div class="pop-tope">
-      <h3>Filtrar diferencias</h3>
-      <button class="accion" type="button" popovertarget="pop-filtros-dif" popovertargetaction="hide">Cerrar</button>
-    </div>
-    <div class="pop-cuerpo">
-      <label>Tipo <select name="tipo"><option value="">Todos</option>
-        {% for t in tipos %}<option value="{{ t }}"{% if f.tipo == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-      <label>Obra social <select name="obra"><option value="">Todas</option>
-        {% for g in grupos %}<option value="{{ g }}"{% if f.obra == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
-      <div class="pop-pie">
-        <a class="accion" href="{% url 'control:diferencias' %}">Limpiar</a>
-        <button class="boton" type="submit">Aplicar</button>
-      </div>
-    </div>
+<form class="filtros" method="get" data-auto>
+  <div class="pastilla-filtros">
+    <fieldset><legend>Estado</legend>{% for e in estados %}<label class="seg"><input type="checkbox" name="estado" value="{{ e }}"{% if e in estados_sel %} checked{% endif %}><span>{{ e }}</span></label>{% endfor %}</fieldset>
+    <label class="seg seg-lista{% if f.tipo %} activo{% endif %}">Tipo <select name="tipo"><option value="">Todos</option>
+      {% for t in tipos %}<option value="{{ t }}"{% if f.tipo == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="seg seg-lista{% if f.obra %} activo{% endif %}">Obra social <select name="obra"><option value="">Todas</option>
+      {% for g in grupos %}<option value="{{ g }}"{% if f.obra == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
+    {% if n_filtros %}<a class="seg seg-limpiar" href="{% url 'control:diferencias' %}">Limpiar</a>{% endif %}
   </div>
-  {% if n_filtros %}
-  <div class="chips-activos">
-    {% if f.tipo %}<span class="chip-filtro">Tipo: {{ f.tipo }}</span>{% endif %}
-    {% if f.obra %}<span class="chip-filtro">Obra social: {{ f.obra }}</span>{% endif %}
-    <a class="accion" href="{% url 'control:diferencias' %}">Limpiar</a>
-  </div>
-  {% endif %}
 </form>
 {% if diferencias %}
 <div class="tabla-scroll">
-<table>
-  <thead><tr><th>Tipo</th><th>Descripción</th><th class="derecha">Monto</th><th>Factura / recibo</th><th>Paciente</th><th>Detectada</th><th>Límite de reclamo</th><th>Estado</th><th>Nota</th><th data-sin-orden><span class="oculto">Cambiar</span></th></tr></thead>
+<table class="tabla-diferencias" style="--tope:{{ tope|stringformat:'.0f' }}">
+  <thead><tr><th>Análisis</th><th data-sin-orden>De menos ← → de más</th><th class="derecha">Monto</th><th>Factura / recibo</th><th>Límite de reclamo</th><th>Estado</th><th data-sin-orden><span class="oculto">Cambiar</span></th></tr></thead>
   <tbody>
-  {% for d in diferencias %}
+  {% for d in diferencias %}{% with p=d.prestacion %}
   <tr{% if d.alerta %} class="{{ d.alerta }}"{% endif %}>
-    <td>{{ d.tipo }}</td><td>{{ d.descripcion }}</td><td class="derecha">{% if d.monto is not None %}{{ d.monto|pesos }}{% endif %}</td>
+    <td><span class="analisis">{% if p %}{{ p.codigo }} {{ p.descripcion }}{% else %}{{ d.descripcion }}{% endif %}</span>{% if d.tipo != "PRECIO" %}<span class="nota">{{ d.tipo }}</span>{% endif %}
+        {% if d.paciente %}<a href="{% url 'pacientes:detalle' d.paciente.presentacion_id %}">{{ d.paciente.nombre }}</a>{% endif %}{% if d.derivacion %}<a href="{% url 'pacientes:derivaciones' %}?mes={{ d.derivacion.fecha|date:'Y-m' }}">Derivación {{ d.derivacion.documento }}</a>{% endif %}
+        {% if d.nota %}<span class="nota">{{ d.nota }}</span>{% endif %}</td>
+    <td title="{{ d.descripcion }}"><span class="eje-dif">{% if d.monto is not None %}<i class="{% if d.monto < 0 %}de-menos{% else %}de-mas{% endif %}" style="--m:{{ d.monto|stringformat:'.0f' }}"></i>{% endif %}</span></td>
+    <td class="derecha"><b>{{ d.monto|pesos }}</b></td>
     <td>{% if d.factura %}<a href="{% url 'cobranza:factura' d.factura.pk %}">Factura {{ d.factura.numero }}</a> · {{ d.factura.obra_social.nombre }}{% endif %}
         {% if d.recibo %}{% if d.factura %}<br>{% endif %}Recibo {{ d.recibo.numero }} ({{ d.recibo.fecha|date:"d/m/Y" }}){% endif %}</td>
-    <td>{% if d.paciente %}<a href="{% url 'pacientes:detalle' d.paciente.presentacion_id %}">{{ d.paciente.nombre }}</a>{% endif %}{% if d.derivacion %}<a href="{% url 'pacientes:derivaciones' %}?mes={{ d.derivacion.fecha|date:'Y-m' }}">Derivación {{ d.derivacion.documento }}</a>{% endif %}</td>
-    <td>{{ d.detectada|date:"d/m/Y" }}</td>
     <td>{% if d.fecha_limite_reclamo %}{{ d.fecha_limite_reclamo|date:"d/m/Y" }}
       {% if d.alerta == "vencida" %}<br><span class="chip vencida-p">Vencida hace {% widthratio d.dias -1 1 %} días</span>
       {% elif d.alerta == "urgente" %}<br><span class="chip parcial">{% if d.dias == 0 %}Vence hoy{% else %}Vence en {{ d.dias }} días{% endif %}</span>{% endif %}{% endif %}</td>
-    <td><span class="chip {% if d.estado == 'PENDIENTE' %}parcial{% elif d.estado == 'RESUELTA' %}completo{% elif d.estado == 'RECLAMADA' %}marcada{% else %}neutro{% endif %}">{{ d.estado }}</span></td><td>{{ d.nota }}</td>
+    <td><span class="chip {% if d.estado == 'PENDIENTE' %}parcial{% elif d.estado == 'RESUELTA' %}completo{% elif d.estado == 'RECLAMADA' %}marcada{% else %}neutro{% endif %}">{{ d.estado }}</span></td>
     <td><button class="accion" type="button" data-abrir="cambiar-diferencia" data-accion="{% url 'control:cambiar' d.pk %}{% if query %}?{{ query }}{% endif %}" data-de="{{ d.descripcion }}" data-campo-estado="{{ d.estado }}" data-campo-nota="{{ d.nota }}">Cambiar<span class="oculto"> estado o nota</span></button></td>
   </tr>
-  {% endfor %}
+  {% endwith %}{% endfor %}
   </tbody>
 </table>
 </div>

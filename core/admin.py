@@ -1,5 +1,7 @@
 from django import forms
 from django.contrib import admin
+from django.contrib.admin.options import FORMFIELD_FOR_DBFIELD_DEFAULTS
+from django.db import models
 
 from .models import ConfiguracionLaboratorio
 
@@ -46,6 +48,9 @@ class ConfiguracionLaboratorioAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
+
+# fechas con el selector del navegador, como en el resto de la app (core se registra antes que las demás)
+FORMFIELD_FOR_DBFIELD_DEFAULTS[models.DateField] = {"widget": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
 # el menú de la app ya está arriba: sin la segunda barra lateral del admin
 admin.site.enable_nav_sidebar = False

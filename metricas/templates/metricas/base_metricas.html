@@ -21,17 +21,18 @@
   <a href="{{ u_rank }}?{{ qs_periodo }}"{% if pagina == 'rankings' %} aria-current="page"{% endif %}>Rankings</a>
   <a href="{{ u_atendio }}?{{ qs_periodo }}"{% if pagina == 'atendio' %} aria-current="page"{% endif %}>Por quién atendió</a>
 </nav>
-<form class="filtros" method="get">
-  <label>Período desde <input type="month" name="desde" value="{{ desde }}"></label>
-  <label>Hasta <input type="month" name="hasta" value="{{ hasta }}"></label>
-  <div class="pills-rapidos" aria-label="Períodos rápidos">
-    <button type="button" data-preset-meses="1">1 mes</button>
-    <button type="button" data-preset-meses="3">3 meses</button>
-    <button type="button" data-preset-meses="6">6 meses</button>
-    <button type="button" data-preset-meses="anio">Año</button>
+<form class="filtros" method="get" data-auto>
+  <div class="pastilla-filtros">
+    <label class="seg seg-campo">Desde <input type="month" name="desde" value="{{ desde }}"></label>
+    <label class="seg seg-campo">Hasta <input type="month" name="hasta" value="{{ hasta }}"></label>
+    <div class="seg-grupo" role="group" aria-label="Períodos rápidos">
+      <button class="seg" type="button" data-preset-meses="1">1 mes</button>
+      <button class="seg" type="button" data-preset-meses="3">3 meses</button>
+      <button class="seg" type="button" data-preset-meses="6">6 meses</button>
+      <button class="seg" type="button" data-preset-meses="anio">Año</button>
+    </div>
+    {% block filtros %}{% endblock %}
   </div>
-  {% block filtros %}{% endblock %}
-  <button class="boton" type="submit">Filtrar</button>
 </form>
 {% block tabla %}{% endblock %}
 {% endblock %}

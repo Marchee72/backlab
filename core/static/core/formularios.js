@@ -211,12 +211,12 @@
     sync();
   });
 
-  // Evita parámetros estado= duplicados al tocar una pill rápida en Facturas
-  document.addEventListener("click", function (e) {
-    var btn = e.target.closest('.pills-rapidos button[type="submit"][name]');
-    if (!btn || !btn.form) { return; }
-    var h = btn.form.querySelector('input[type="hidden"][name="' + btn.name + '"]');
-    if (h) { h.disabled = true; }
+  // <form data-auto>: cada filtro se aplica al elegirlo. Un mes a medio tipear (año 0002) o vacío todavía no.
+  document.addEventListener("change", function (e) {
+    var c = e.target;
+    if (!c.name || !c.form || !c.form.hasAttribute("data-auto")) { return; }
+    if (c.type === "month" && !/^(19|20)\d\d-\d\d$/.test(c.value)) { return; }
+    c.form.requestSubmit();
   });
 
   // Presets rápidos de período en Métricas

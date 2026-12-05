@@ -1,5 +1,7 @@
+import re
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
@@ -21,6 +23,22 @@ def test_orden_por_fecha_limite(admin_client):
     _d("C:", None); _d("B:", hoy + timedelta(days=30)); _d("A:", hoy + timedelta(days=2))
     claves = [d.clave for d in admin_client.get(reverse(URL)).context["diferencias"]]
     assert claves == ["A:", "B:", "C:"]  # sin fecha al final
+
+
+def test_tope_de_barra_es_la_mayor_diferencia_mostrada(admin_client):
+    for clave, monto, estado in (("A:", "-1400", "PENDIENTE"), ("B:", "350", "PENDIENTE"), ("C:", None, "PENDIENTE"), ("D:", "9000", "RESUELTA")):
+        Diferencia.objects.create(clave=clave, tipo="PRECIO", descripcion=clave, estado=estado, monto=monto and Decimal(monto))
+    r = admin_client.get(reverse(URL))
+    assert r.context["tope"] == 1400 and 'style="--tope:1400"' in r.content.decode()
+
+
+def test_norma_de_filtros_una_pastilla_que_filtra_sola():
+    raiz = Path(__file__).resolve().parent.parent
+    formularios = [(p.name, f) for p in raiz.glob("*/templates/**/*.html")
+                   for f in re.findall(r'<form class="filtros.*?</form>', p.read_text(encoding="utf-8"), re.S) if 'name="q"' not in f]
+    assert len(formularios) >= 4
+    for nombre, f in formularios:
+        assert "data-auto" in f and "pastilla-filtros" in f and 'type="submit"' not in f, nombre
 
 
 def test_filtros_por_defecto_y_estado(admin_client):

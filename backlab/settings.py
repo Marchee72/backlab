@@ -92,6 +92,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.contrib.auth.middleware.LoginRequiredMiddleware',
     'simple_history.middleware.HistoryRequestMiddleware',
+    'core.middleware.popups_del_admin_enmarcables',  # antes de XFrameOptions: pisa su cabecera a la vuelta
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 

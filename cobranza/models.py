@@ -82,8 +82,8 @@ class Movimiento(models.Model):
 
     factura = models.ForeignKey(Factura, null=True, blank=True, on_delete=models.SET_NULL, related_name="movimientos")
     remito = models.CharField(max_length=20)
-    profesional_codigo = models.CharField(max_length=10)
-    os_codigo = models.CharField(max_length=10, blank=True)
+    profesional_codigo = models.CharField("código de profesional", max_length=10)
+    os_codigo = models.CharField("código de obra social", max_length=10, blank=True)
     tipo = models.CharField(max_length=10, choices=TIPOS, default="PAGO")
     fecha = models.DateField()
     importe = models.DecimalField(max_digits=14, decimal_places=2)
@@ -95,3 +95,6 @@ class Movimiento(models.Model):
 
     class Meta:
         ordering = ["fecha", "id"]
+
+    def __str__(self):
+        return f"{self.tipo} {self.fecha:%d/%m/%Y}"

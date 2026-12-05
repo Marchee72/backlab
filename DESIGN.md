@@ -78,6 +78,11 @@ North Star: "Modern pharmacy"
 Rules:
 - The Meaning-Only Money Rule. Reserve orange for navigation, highlights and actions; keep green (`cobrado`) and crimson (`vencido`) strictly for monetary meaning.
 - The Pasteable Money Rule. Format currency as `$ 1.234,56`, negatives as `-$ 1.234,56` (ASCII hyphen), missing as `—`, approximate with `≈`, and percentages as `35,2 %`.
+- The Click-Outside Rule. A drawer slides in from its edge (content settles just after, exit faster) and closes on Cerrar, Esc or a click on the dimmed page. Typed data survives a click outside.
+- The Side-Drawer Rule. Every popup, in the app and in Configuración, is the right side drawer (`dialog.ventana`; bottom sheet on phones). Never `window.open`, new tabs or centred modals.
+- The Same-Form Rule. Forms, Django admin included, put the label above a full-width field in a two-column grid, use the native date input and the app pills.
+- The Drawer-Form Rule. Inside a drawer: white, no cards; two columns (one under 540px), full row only for the record’s subject and free text; related-field actions next to or under their field; errors under their field; one footer with the primary action left, destructive right.
+- The One-Pill Filter Rule. Every filter bar is one divided pill (`form.filtros[data-auto] > .pastilla-filtros` with `.seg` segments) that applies on change, with no "Filtrar" button, popover or chips; `Limpiar` is its last segment when something is filtered. Text searches that need a submit keep a field and a "Buscar" button.
 - The Flat-By-Default Rule. Surfaces are completely flat; `1px solid` rules (`regla`, `tibio-borde`, `linea`) and tonal shifts (`papel` vs `blanco` vs `tibio`) create hierarchy.
 Don't:
 - Don't put small white text on `resalte`; use `boton`.

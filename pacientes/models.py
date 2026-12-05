@@ -21,11 +21,11 @@ class Presentacion(models.Model):
 class PacientePresentado(models.Model):
     ATENDIO = [("YACO", "Yaco"), ("CANDE", "Cande")]
 
-    presentacion = models.ForeignKey(Presentacion, on_delete=models.CASCADE, related_name="pacientes")
+    presentacion = models.ForeignKey(Presentacion, verbose_name="presentación", on_delete=models.CASCADE, related_name="pacientes")
     obra_social = models.ForeignKey("precios.ObraSocial", on_delete=models.PROTECT)
     nombre = models.CharField(max_length=120)
-    autorizacion = models.CharField(max_length=40, blank=True)
-    atendio = models.CharField(max_length=5, choices=ATENDIO, blank=True)
+    autorizacion = models.CharField("autorización", max_length=40, blank=True)
+    atendio = models.CharField("atendió", max_length=5, choices=ATENDIO, blank=True)
     notas = models.CharField(max_length=300, blank=True)
     orden_manual = models.CharField(max_length=40, blank=True)
     total_presentado = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
@@ -34,16 +34,19 @@ class PacientePresentado(models.Model):
         ordering = ["pk"]
         verbose_name_plural = "pacientes presentados"
 
+    def __str__(self):
+        return f"Paciente presentado #{self.pk}"  # sin el nombre: esto se copia al registro del admin
+
 
 class Derivacion(models.Model):
     LABORATORIOS = [("TURNER", "Turner"), ("CIBIC", "CIBIC"), ("OTRO", "Otro")]
 
     paciente = models.ForeignKey(PacientePresentado, null=True, blank=True, on_delete=models.SET_NULL, related_name="derivaciones")
     laboratorio = models.CharField(max_length=6, choices=LABORATORIOS)
-    analisis = models.CharField(max_length=255)
-    codigo_turner = models.CharField(max_length=30, blank=True)
+    analisis = models.CharField("análisis", max_length=255)
+    codigo_turner = models.CharField("código Turner", max_length=30, blank=True)
     importe = models.DecimalField(max_digits=14, decimal_places=2)
-    incluye_iva = models.BooleanField(default=False)
+    incluye_iva = models.BooleanField("incluye IVA", default=False)
     documento = models.CharField(max_length=60)
     fecha = models.DateField()
 
@@ -51,6 +54,9 @@ class Derivacion(models.Model):
         ordering = ["-fecha", "-pk"]
         verbose_name = "derivación"
         verbose_name_plural = "derivaciones"
+
+    def __str__(self):
+        return f"{self.analisis} ({self.fecha:%d/%m/%Y})"
 
     @property
     def importe_sin_iva(self):

@@ -6,6 +6,7 @@ from .models import Derivacion, PacientePresentado, Presentacion
 # Válvula de escape para corregir cargas a mano; la búsqueda no usa nombres de pacientes.
 @admin.register(Presentacion)
 class PresentacionAdmin(admin.ModelAdmin):
+    fields = ["fecha", "cerrada", "nota"]
     list_display = ["fecha", "nota", "cerrada"]
     list_filter = ["cerrada"]
     search_fields = ["nota"]
@@ -14,6 +15,7 @@ class PresentacionAdmin(admin.ModelAdmin):
 
 @admin.register(PacientePresentado)
 class PacientePresentadoAdmin(admin.ModelAdmin):
+    fields = ["presentacion", "obra_social", "nombre", "autorizacion", "orden_manual", "atendio", "total_presentado", "notas"]
     list_display = ["presentacion", "obra_social", "nombre", "autorizacion", "atendio", "total_presentado"]
     list_select_related = ["presentacion", "obra_social"]
     list_filter = ["presentacion"]
@@ -23,6 +25,7 @@ class PacientePresentadoAdmin(admin.ModelAdmin):
 
 @admin.register(Derivacion)
 class DerivacionAdmin(admin.ModelAdmin):
+    fields = ["paciente", "laboratorio", "fecha", "analisis", "codigo_turner", "documento", "importe", "incluye_iva"]
     list_display = ["fecha", "laboratorio", "documento", "analisis", "codigo_turner", "importe", "incluye_iva"]
     list_filter = ["laboratorio"]
     search_fields = ["documento", "analisis", "codigo_turner"]

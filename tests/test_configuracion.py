@@ -37,3 +37,30 @@ def test_pantallas_internas_no_marcan_otra_seccion(admin_client, db):
 
 def test_el_resto_de_la_app_conserva_su_menu(admin_client, db):
     assert marcadas(ver(admin_client, reverse("pacientes:derivaciones"))) == ["Derivaciones"]
+
+
+def test_los_popups_van_al_cajon_y_solo_ellos_admiten_marco(admin_client, db):
+    url = reverse("admin:precios_obrasocial_add")
+    popup = admin_client.get(url + "?_popup=1")
+    assert popup["X-Frame-Options"] == "SAMEORIGIN" and "core/admin-hija.js" in popup.content.decode()
+    assert admin_client.get(url)["X-Frame-Options"] == "DENY"
+    assert admin_client.get(reverse("pacientes:derivaciones") + "?_popup=1")["X-Frame-Options"] == "DENY"
+    r = admin_client.post(reverse("admin:precios_versionnbu_add") + "?_popup=1", {"nombre": "2030", "_popup": "1"})
+    assert r.status_code == 200 and "core/admin-hija.js" in r.content.decode()
+
+
+def test_fechas_con_el_selector_del_navegador(admin_client, db):
+    assert 'type="date"' in ver(admin_client, reverse("admin:precios_valorub_add"))
+
+
+def test_todos_los_formularios_del_cajon_abren(admin_client, db):
+    """Cada «Agregar» del cajón arma su formulario (un campo mal escrito en `fields` rompe acá)."""
+    for modelo, ma in admin.site._registry.items():
+        if modelo._meta.model_name == "configuracionlaboratorio":
+            continue
+        ver(admin_client, reverse(f"admin:{modelo._meta.app_label}_{modelo._meta.model_name}_add") + "?_popup=1")
+
+
+def test_los_cajones_cierran_con_clic_afuera_en_la_app_y_en_configuracion(admin_client, db):
+    for url in (reverse("admin:index"), reverse("pacientes:derivaciones")):
+        assert "core/ventanas.js" in ver(admin_client, url), url

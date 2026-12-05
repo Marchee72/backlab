@@ -17,7 +17,7 @@ ESTADOS_DEFECTO = ["PENDIENTE", "RECLAMADA"]
 def diferencias(request):
     g = request.GET
     estados = [e for e in g.getlist("estado") if e in dict(Diferencia.ESTADOS)] or ESTADOS_DEFECTO
-    qs = Diferencia.objects.select_related("factura__obra_social", "recibo", "paciente", "derivacion").filter(estado__in=estados)
+    qs = Diferencia.objects.select_related("factura__obra_social", "recibo", "paciente", "derivacion", "prestacion").filter(estado__in=estados)
     if g.get("tipo") in dict(Diferencia.TIPOS):
         qs = qs.filter(tipo=g["tipo"])
     if g.get("obra"):
@@ -28,7 +28,9 @@ def diferencias(request):
         d.dias = (d.fecha_limite_reclamo - hoy).days if d.fecha_limite_reclamo else None
         d.alerta = "" if d.dias is None else "vencida" if d.dias < 0 else (
             "urgente" if d.dias <= settings.BACKLAB_DIAS_AVISO_RECLAMO else "")
+    tope = max((abs(d.monto) for d in filas if d.monto), default=1)  # barra llena = la mayor diferencia mostrada
     return render(request, "control/diferencias.html", {
+        "tope": tope,
         "diferencias": filas, "estados_sel": estados, "estados": [e for e, _ in Diferencia.ESTADOS],
         "tipos": [t for t, _ in Diferencia.TIPOS], "f": g, "query": request.GET.urlencode(),
         "n_filtros": sum(bool(g.get(k)) for k in ("tipo", "obra")),

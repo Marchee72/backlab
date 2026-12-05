@@ -104,7 +104,7 @@ Round, calm white surfaces on warm grey (`papel`), ink text (`tinta`), and a con
 
 ## Layout
 
-- One 64px orange top bar grouped by job (Hoy, Cobranza, Pacientes, Análisis y precios, Ajustes), collapsing behind "Menú" at `<= 1180px`.
+- One sticky 64px orange top bar grouped by job (Hoy, Cobranza, Pacientes, Análisis y precios, Ajustes), collapsing behind "Menú" at `<= 1180px`.
 - Page max-width `1600px`, `14px` gap (`24px 28px` desktop, `16px 12px` phone). Zero page-level horizontal scroll at `360px`.
 - Inicio pairs a `272px` solid `boton` "Cargar" column with the main money sheet; on phones (`<= 860px`) the money sheet stacks first.
 
@@ -119,12 +119,13 @@ Three radii cover the entire interface: fields (`9px`), boxes and drawers (`14px
 ## Components
 
 - **Buttons & Links:** Primary pill (`.boton`), soft pill (`.boton.suave`), outlined pill (`.boton.linea`), row action pill (`.accion`). Underlined text is reserved for data links (invoice numbers, patients).
-- **Filter Toolbar (`.filtros`) & Popover (`.pop-filtros`):** Single-row `tibio` control strip flush with its table, combining quick status pills (`.pills-rapidos` / `.check-pill`), a native `popover` for secondary filters with active-count badge, active chips, and `/` table search. Screen exports live in `.encabezado`.
+- **Filter Toolbar (`.filtros` + `.pastilla-filtros`) — norm for every filter bar:** a `tibio` strip flush with its table holding one divided pill and the `/` table search. Segments (`.seg`): states as hidden checkboxes (multi-select) or radios (single), solid `boton` when checked; selects and month fields as `.seg.seg-campo` with the label inside, tinted `resalte-suave` (`.activo`) when set; quick actions as `.seg` buttons inside `.seg-grupo`; `.seg.seg-limpiar` last, only when something is filtered. `<form data-auto>` applies each change at once. No "Filtrar" button, popover or active chips. Wraps below `1280px`, two columns on phones. Searches (`name="q"`) are not filters: field plus "Buscar". Screen exports live in `.encabezado`.
+- **Dropdowns:** every single `select` is styled once in `backlab.css` with `appearance: base-select` (`tibio` list, `9px` options, white selected option with a `boton` dot); browsers without it show their native list. Never restyle a select per screen.
 - **Virtualized Tables (`core/static/core/tablas.js`):** Header sorting, `/` instant search, sticky `thead`/`tfoot`, 60fps virtual scrolling from 25+ rows, live status footer (`.tabla-pie`), and chart cross-filtering.
 - **Side Drawers (`dialog.ventana`) & Forms (`core/static/core/formularios.js`):** Right-aligned slide-over drawers on desktop (bottom sheets on phone), live `es-AR` decimal formatting preview, live paste preview for spreadsheets, progressive rows for derivaciones, and drag-and-drop file zones (`.archivos`) with per-file removal.
 - **Charts (`core/static/core/graficos.js`):** Vendored Chart.js 4.4.7 (`lineas`, `barras` with metric switchers, `dispersion`, `dona`) with click-to-cross-filter onto tables, plus semantic heatmap cells on Matriz. Charts with nothing to compare are omitted.
 - **Back Control (`core/templates/core/_volver.html` + `core/static/core/volver.js`):** Single `.boton.linea` pill above the title on every non-Inicio screen.
-- **Configuración (`core/templates/admin/` + `core/static/core/admin.css`):** Django admin wearing the app header, tokens, pill buttons, sticky table heads, and polished form controls.
+- **Configuración (`core/templates/admin/` + `core/static/core/admin.css`, `admin.js`, `admin-hija.js`):** Django admin wearing the app header, tokens and pills. Forms follow `.campos` (label above, two columns); related-field actions are text pills (Nuevo, Editar, Ver, Borrar); dates are native inputs. Django popups and every "Agregar" open in the side drawer as a same-origin iframe; only `/admin/…?_popup` responses relax `X-Frame-Options` to `SAMEORIGIN`.
 - **Motion:** Strictly inside `@media (prefers-reduced-motion: no-preference)`, eased with `--llega`, cross-document View Transitions, `@starting-style` drawer/popover entry. Nothing loops or bounces.
 
 ## Do's and Don'ts

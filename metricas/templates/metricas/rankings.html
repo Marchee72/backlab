@@ -1,7 +1,7 @@
 {% extends "metricas/base_metricas.html" %}
 {% load formatos %}
 {% block filtros %}
-<label>Más pedidos por
+<label class="seg seg-campo">Más pedidos por
   <select name="criterio"><option value="cantidad"{% if criterio == 'cantidad' %} selected{% endif %}>Cantidad</option><option value="ganancia"{% if criterio == 'ganancia' %} selected{% endif %}>Ganancia</option></select>
 </label>
 {% endblock %}

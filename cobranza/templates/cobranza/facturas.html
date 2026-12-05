@@ -7,39 +7,18 @@
   <p><a class="boton" href="{% url 'cobranza:subir' %}" data-abrir="subir-facturas">Subir facturas</a>
   <a class="boton suave" href="{% url 'cobranza:subir_recibo' %}" data-abrir="subir-recibos">Subir recibos</a></p>
 </div>
-<form class="filtros" method="get">
-  {% if f.estado %}<input type="hidden" name="estado" value="{{ f.estado }}" data-estado-actual>{% endif %}
-  <div class="pills-rapidos" role="group" aria-label="Estado">
-    <button type="submit" name="estado" value=""{% if not f.estado %} class="activo"{% endif %}>Todas</button>
-    {% for k, v in estados.items %}
-    <button type="submit" name="estado" value="{{ k }}"{% if f.estado == k %} class="activo"{% endif %}>{{ v }}</button>
-    {% endfor %}
+<form class="filtros" method="get" data-auto>
+  <div class="pastilla-filtros">
+    <fieldset><legend>Estado</legend>
+      <label class="seg"><input type="radio" name="estado" value=""{% if not f.estado %} checked{% endif %}><span>Todas</span></label>
+      {% for k, v in estados.items %}<label class="seg"><input type="radio" name="estado" value="{{ k }}"{% if f.estado == k %} checked{% endif %}><span>{{ v }}</span></label>{% endfor %}
+    </fieldset>
+    <label class="seg seg-campo{% if f.desde %} activo{% endif %}">Desde <input type="month" name="desde" value="{{ f.desde }}"></label>
+    <label class="seg seg-campo{% if f.hasta %} activo{% endif %}">Hasta <input type="month" name="hasta" value="{{ f.hasta }}"></label>
+    <label class="seg seg-campo{% if f.grupo %} activo{% endif %}">Obra social <select name="grupo"><option value="">Todas</option>
+      {% for g in grupos %}<option value="{{ g }}"{% if f.grupo == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
+    {% if n_filtros or f.estado %}<a class="seg seg-limpiar" href="{% url 'cobranza:facturas' %}">Limpiar</a>{% endif %}
   </div>
-  <button class="btn-popover" type="button" popovertarget="pop-filtros-facturas">Filtros{% if n_filtros %} <span class="cuenta-filtros">{{ n_filtros }}</span>{% endif %}</button>
-  <div id="pop-filtros-facturas" class="pop-filtros" popover>
-    <div class="pop-tope">
-      <h3>Filtrar facturas</h3>
-      <button class="accion" type="button" popovertarget="pop-filtros-facturas" popovertargetaction="hide">Cerrar</button>
-    </div>
-    <div class="pop-cuerpo">
-      <label>Período desde <input type="month" name="desde" value="{{ f.desde }}"></label>
-      <label>Hasta <input type="month" name="hasta" value="{{ f.hasta }}"></label>
-      <label>Obra social <select name="grupo"><option value="">Todas</option>
-        {% for g in grupos %}<option value="{{ g }}"{% if f.grupo == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
-      <div class="pop-pie">
-        <a class="accion" href="{% url 'cobranza:facturas' %}">Limpiar</a>
-        <button class="boton" type="submit">Aplicar</button>
-      </div>
-    </div>
-  </div>
-  {% if n_filtros %}
-  <div class="chips-activos">
-    {% if f.desde %}<span class="chip-filtro">Desde: {{ f.desde }}</span>{% endif %}
-    {% if f.hasta %}<span class="chip-filtro">Hasta: {{ f.hasta }}</span>{% endif %}
-    {% if f.grupo %}<span class="chip-filtro">Obra social: {{ f.grupo }}</span>{% endif %}
-    <a class="accion" href="{% url 'cobranza:facturas' %}">Limpiar</a>
-  </div>
-  {% endif %}
 </form>
 {% if filas %}
 <div class="tabla-scroll">

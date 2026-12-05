@@ -1,9 +1,9 @@
 {% extends "metricas/base_metricas.html" %}
 {% load formatos %}
 {% block filtros %}
-  <label>Obra social <select name="grupo"><option value="">Todas</option>
+  <label class="seg seg-campo">Obra social <select name="grupo"><option value="">Todas</option>
     {% for g in grupos %}<option value="{{ g }}"{% if get.grupo == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
-  <label>Código <input type="text" name="codigo" value="{{ get.codigo }}" maxlength="4" size="6" placeholder="Ej: 0475"></label>
+  <label class="seg seg-campo">Código <input type="text" name="codigo" value="{{ get.codigo }}" maxlength="4" size="6" placeholder="Ej: 0475"></label>
 {% endblock %}
 {% block tabla %}
 {% if filas %}

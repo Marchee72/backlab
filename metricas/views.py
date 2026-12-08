@@ -154,10 +154,10 @@ def obra_social(request):
         return {"filas": fs, "g_os": g_os}
 
     def tabla(x):
-        return (["Obra social", "Facturas", "Prestaciones", "Con costo", "Total facturado", "Facturado con costo", "Costo",
+        return (["Obra social", "Facturas", "Órdenes", "Pacientes", "$ por orden", "Prestaciones", "Con costo", "Total facturado", "Facturado con costo", "Costo",
                  "Ganancia", "Margen %", "Prestaciones con pérdida", "Pérdida $", "Facturado sin costo", "Facturado propios",
                  "Control (renglones − total)", "Facturas con diferencia"],
-                [[o.grupo, o.facturas, o.prestaciones, o.con_costo, o.total_facturado, o.facturado_con_costo, o.costo,
+                [[o.grupo, o.facturas, o.ordenes, o.pacientes, o.por_orden, o.prestaciones, o.con_costo, o.total_facturado, o.facturado_con_costo, o.costo,
                   o.ganancia, _pct(o.margen), o.con_perdida, o.perdida, o.facturado_sin_costo, o.facturado_propios, o.control, o.facturas_con_diferencia] for o in x["filas"]])
     return _pantalla(request, "obra_social", "Margen por obra social", "metricas/obra_social.html", ctx, tabla)
 

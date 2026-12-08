@@ -254,3 +254,26 @@ def test_pantallas_muestran_propios(admin_client, os_prueba):
     assert "Fact. propios" in admin_client.get(reverse("metricas:obra_social"), {"mes": "2026-10"}).content.decode()
     _, filas_x = _filas_xlsx(admin_client, "resumen")
     assert ["Facturado propios", 300] in filas_x
+
+
+def test_ordenes_y_pacientes_por_obra_social(os_prueba):
+    f = _fac(os_prueba, "P1", "300", [])
+    for i, (orden, afiliado, imp) in enumerate((("A", "1", "100"), ("A", "1", "50"), ("B", "2", "150")), 1):
+        Prestacion.objects.create(factura=f, renglon=i, fecha=f.periodo, orden=orden, afiliado=afiliado, codigo="0005",
+                                  descripcion="X", importe=D(imp))
+    [o] = por_obra_social(filas(*OCT), OCT)
+    assert (o.ordenes, o.pacientes, o.por_orden) == (2, 2, D("150"))
+
+
+def test_obra_social_sin_renglones_no_divide(os_prueba):
+    _fac(os_prueba, "P1", "300", [])
+    [o] = por_obra_social(filas(*OCT), OCT)
+    assert (o.ordenes, o.pacientes, o.por_orden) == (0, 0, None)
+
+
+def test_pantalla_obra_social_con_ordenes(admin_client, os_prueba):
+    _fac(os_prueba, "P1", "300", ["100", "200"])
+    html = admin_client.get(reverse("metricas:obra_social"), {"mes": "2026-10"}).content.decode()
+    assert "Órdenes" in html and "Pacientes" in html and "$ por orden" in html
+    _, filas_x = _filas_xlsx(admin_client, "obra_social")
+    assert filas_x[0][2:5] == ["Órdenes", "Pacientes", "$ por orden"]

@@ -5,7 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 import calendar
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Q
 from django.utils import timezone
@@ -57,6 +57,8 @@ class FilaPrestacion:
     margen: Decimal | None
     factura_id: int = 0
     codigo_turner: str = ""
+    orden: str = ""
+    afiliado: str = ""
 
 
 def _margen(ganancia, facturado):
@@ -81,7 +83,7 @@ def filas(desde: date, hasta: date) -> list[FilaPrestacion]:
         out.append(FilaPrestacion(
             p.pk, p.factura.numero, p.factura.obra_social.grupo, p.fecha, p.codigo, p.descripcion, p.importe,
             p.importe_esperado, c.importe, c.tipo, c.aproximado and c.importe is not None, ganancia,
-            _margen(ganancia, p.importe), p.factura_id, c.codigo_turner))
+            _margen(ganancia, p.importe), p.factura_id, c.codigo_turner, p.orden, p.afiliado))
     return out
 
 
@@ -187,6 +189,12 @@ class FilaOS:
     facturas_con_diferencia: str = ""  # números de las facturas cuyo control no da cero
     valor_ub: Decimal | None = None  # solo en `ranking_obras_sociales`
     facturado_propios: Decimal = CERO
+    ordenes: int = 0
+    pacientes: int = 0
+
+    @property
+    def por_orden(self) -> Decimal | None:
+        return (self.total_facturado / self.ordenes).quantize(Decimal("0.01"), ROUND_HALF_UP) if self.ordenes else None
 
 
 def por_obra_social(fs, periodo: tuple[date, date]) -> list[FilaOS]:
@@ -216,7 +224,8 @@ def por_obra_social(fs, periodo: tuple[date, date]) -> list[FilaOS]:
             sum(1 for f in con if f.ganancia < 0), _suma(f.ganancia for f in con if f.ganancia < 0),
             total - fact_con - _suma(f.facturado for f in g if _es_propio(f)), _suma(abs(d) for d in difs.values()),
             any(f.aproximado for f in con), ", ".join(n for n, d in sorted(difs.items()) if d != 0),
-            facturado_propios=_suma(f.facturado for f in g if _es_propio(f))))
+            facturado_propios=_suma(f.facturado for f in g if _es_propio(f)),
+            ordenes=len({f.orden for f in g}), pacientes=len({f.afiliado for f in g})))
     return out
 
 

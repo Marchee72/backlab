@@ -105,3 +105,13 @@ def test_version_vigente_sigue_su_base(db, os_prueba):
     PracticaNBU.objects.create(version=base, codigo="660002", ub=D("3"))
     VersionNBUObraSocial.objects.create(obra_social=os_prueba, version=hija, desde=date(2027, 1, 1))
     assert ub_de(os_prueba, "660002", date(2027, 2, 1)) == D("3")
+
+
+def test_vigencias_se_leen_una_vez_por_obra_social(db, os_prueba):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    PracticaNBU.objects.create(version=os_prueba.version_nbu, codigo="660001", ub=D("2"))
+    with CaptureQueriesContext(connection) as q:
+        for dia in range(1, 20):
+            ub_de(os_prueba, "660001", date(2026, 3, dia))
+    assert sum("versionnbuobrasocial" in x["sql"] for x in q.captured_queries) == 1

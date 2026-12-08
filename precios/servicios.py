@@ -12,10 +12,19 @@ def _excepcion_vigente(os, codigo_nbu, fecha, **filtros):
     )
 
 
+def _vigencias(os):
+    """[(desde, versión)] de la obra social, la más nueva primero. Se lee una vez por instancia: una carga de factura
+    consulta cientos de renglones. ponytail: una instancia de vida larga no ve vigencias cargadas después."""
+    if not hasattr(os, '_vigencias_nbu'):
+        os._vigencias_nbu = [(v.desde, v.version) for v in VersionNBUObraSocial.objects.filter(
+            obra_social=os).select_related('version').order_by('-desde')]
+    return os._vigencias_nbu
+
+
 def versiones_nbu(os, fecha):
     """Versión NBU vigente a `fecha` (o la inicial de la obra social) y sus `base`, la más cercana primero (corta ciclos)."""
-    vigente = VersionNBUObraSocial.objects.filter(obra_social=os, desde__lte=fecha).order_by('-desde').first()
-    version, vistas = vigente.version if vigente else os.version_nbu, set()
+    vigente = next((v for desde, v in _vigencias(os) if desde <= fecha), None)
+    version, vistas = vigente or os.version_nbu, set()
     while version and version.pk not in vistas:
         vistas.add(version.pk)
         yield version

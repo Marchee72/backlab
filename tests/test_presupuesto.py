@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.test import Client
 from django.urls import reverse
 
-from precios.models import ObraSocial, PracticaNBU, ValorUB, VersionNBU
+from precios.models import ObraSocial, PracticaNBU, ValorUB, VersionNBU, VersionNBUObraSocial
 
 URL = reverse("precios:presupuesto")
 
@@ -44,7 +44,7 @@ def test_sin_valor_ub_avisa(cliente, particular):
     r = cliente.get(URL, {"c": "669001"})
     html = r.content.decode()
     assert "Falta cargar el valor de la U.B. para particulares" in html
-    assert reverse("admin:precios_valorub_changelist") in html
+    assert reverse("admin:precios_obrasocial_change", args=[particular.pk]) in html
     assert "$ 0,00" not in html and "Hemograma" in html
 
 
@@ -134,3 +134,18 @@ def test_resultados_truncados(cliente, con_valor):
         PracticaNBU.objects.create(version=con_valor.version_nbu, codigo=f"67{i:04d}", descripcion="Muchos iguales", ub=D("1"))
     r = cliente.get(URL, {"q": "muchos iguales"})
     assert len(r.context["resultados"]) == 30 and r.context["truncado"]
+
+
+def test_vigencia_futura_no_cambia_el_presupuesto_de_hoy(cliente, con_valor):
+    from django.utils import timezone
+    from datetime import timedelta
+    futura = VersionNBU.objects.create(nombre="FUTURA")
+    PracticaNBU.objects.create(version=futura, codigo="669001", descripcion="Hemograma completo", ub=D("100"))
+    VersionNBUObraSocial.objects.create(obra_social=con_valor, version=futura, desde=timezone.localdate() + timedelta(days=1))
+    assert cliente.get(URL, {"c": "669001"}).context["total"] == D("4500.00")
+
+
+def test_admin_obra_social_con_vigencias(admin_client, con_valor):
+    html = admin_client.get(reverse("admin:precios_obrasocial_change", args=[con_valor.pk])).content.decode()
+    assert "versión NBU inicial" in html.lower() or "Versión NBU inicial" in html
+    assert "versiones" in html and "valores_ub" in html  # prefijos de los inlines

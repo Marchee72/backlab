@@ -68,6 +68,23 @@ class ValorUB(models.Model):
         return f'{self.obra_social.nombre}: {self.valor} desde {self.desde:%d/%m/%Y}'
 
 
+class VersionNBUObraSocial(models.Model):
+    """Versión NBU que usa una obra social desde una fecha. Antes de la primera vale `ObraSocial.version_nbu`."""
+
+    obra_social = models.ForeignKey(ObraSocial, on_delete=models.CASCADE, related_name='versiones')
+    version = models.ForeignKey(VersionNBU, verbose_name="versión", on_delete=models.PROTECT, related_name='+')
+    desde = models.DateField()
+    history = HistoricalRecords()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['obra_social', 'desde'], name='versionnbu_os_unica')]
+        verbose_name = 'versión NBU vigente'
+        verbose_name_plural = 'versiones NBU vigentes'
+
+    def __str__(self):
+        return f'{self.obra_social.nombre}: {self.version} desde {self.desde:%d/%m/%Y}'
+
+
 class ExcepcionUB(models.Model):
     obra_social = models.ForeignKey(ObraSocial, on_delete=models.CASCADE, related_name='excepciones')
     codigo_nbu = models.CharField("código NBU", max_length=6)

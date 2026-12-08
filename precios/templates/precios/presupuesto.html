@@ -9,7 +9,7 @@
 <p class="nota solo-papel">{{ laboratorio.nombre }} · {{ hoy|date:"d/m/Y" }}</p>
 <p class="nota no-papel">Precios para particulares al {{ hoy|date:"d/m/Y" }}. La lista se guarda en la dirección de esta página.</p>
 
-{% if sin_valor %}<p class="aviso">Falta cargar el valor de la U.B. para particulares. <a class="accion" href="{% url 'admin:precios_valorub_changelist' %}">Cargarlo en Configuración</a></p>{% endif %}
+{% if sin_valor %}<p class="aviso">Falta cargar el valor de la U.B. para particulares. <a class="accion" href="{% url 'admin:precios_obrasocial_change' os.pk %}">Cargarlo en Configuración</a></p>{% endif %}
 {% if desconocidos %}<p class="aviso">Se ignoraron códigos que no existen: {{ desconocidos|join:", " }}.</p>{% endif %}
 
 <form class="filtros no-papel" method="get">

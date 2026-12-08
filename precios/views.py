@@ -69,8 +69,8 @@ def _nbu(codigo):
     return "66" + codigo if len(codigo) == 4 else codigo  # código de factura -> NBU
 
 
-def _descripcion(os, codigo):
-    for version in versiones_nbu(os):  # la más cercana, igual que en el precio
+def _descripcion(os, codigo, fecha):
+    for version in versiones_nbu(os, fecha):  # la más cercana, igual que en el precio
         d = PracticaNBU.objects.filter(version=version, codigo=codigo).values_list("descripcion", flat=True).first()
         if d is not None:
             return d
@@ -107,14 +107,14 @@ def presupuesto(request):
         precio = precio_esperado(os, c, hoy)
         if precio is not None:
             total += precio
-        filas.append({"codigo": c, "descripcion": _descripcion(os, c), "ub": ub, "precio": precio,
+        filas.append({"codigo": c, "descripcion": _descripcion(os, c, hoy), "ub": ub, "precio": precio,
                       "quitar": url([x for x in elegidos if x != c])})
     resultados, truncado = [], False
     if q:
         # ponytail: filtra en Python (la normalización sin tildes no existe en SQLite); ok para miles de filas
         nq, qc = normalizar(q), _nbu(q)
         vistos = set()
-        for version in versiones_nbu(os):  # la más cercana gana, igual que en los precios
+        for version in versiones_nbu(os, hoy):  # la más cercana gana, igual que en los precios
             for p in PracticaNBU.objects.filter(version=version).order_by("codigo"):
                 if p.codigo in vistos:
                     continue
@@ -127,5 +127,5 @@ def presupuesto(request):
         resultados = resultados[:LIMITE_RESULTADOS]
     return render(request, "precios/presupuesto.html", {
         "q": q, "elegidos": elegidos, "filas": filas, "total": total, "sin_valor": valor is None,
-        "desconocidos": desconocidos, "resultados": resultados, "truncado": truncado, "hoy": hoy,
+        "desconocidos": desconocidos, "os": os, "resultados": resultados, "truncado": truncado, "hoy": hoy,
     })

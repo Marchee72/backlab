@@ -3,7 +3,9 @@ from django.urls import reverse
 from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
 
-from .models import ExcepcionUB, ItemTurner, NomencladorTurner, ObraSocial, PracticaNBU, RelacionTurner, ValorUB, VersionNBU
+from .models import (
+    ExcepcionUB, ItemTurner, NomencladorTurner, ObraSocial, PracticaNBU, RelacionTurner, ValorUB, VersionNBU,
+    VersionNBUObraSocial)
 
 
 @admin.register(VersionNBU)
@@ -31,12 +33,32 @@ class PracticaNBUAdmin(SimpleHistoryAdmin):
     search_fields = ('codigo', 'descripcion')
 
 
+class VersionNBUObraSocialInline(admin.TabularInline):
+    model = VersionNBUObraSocial
+    extra = 1
+    ordering = ('-desde',)
+
+
+class ValorUBInline(admin.TabularInline):
+    model = ValorUB
+    extra = 1
+    ordering = ('-desde',)
+
+
 @admin.register(ObraSocial)
 class ObraSocialAdmin(SimpleHistoryAdmin):
+    inlines = [VersionNBUObraSocialInline, ValorUBInline]
     fields = ('nombre', 'codigo', 'grupo', 'version_nbu', 'regla_autorizacion', 'activa')
     list_display = ('codigo', 'nombre', 'grupo', 'version_nbu', 'regla_autorizacion', 'activa')
     list_filter = ('grupo', 'activa', 'version_nbu')
     search_fields = ('codigo', 'nombre')
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        campo = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if db_field.name == 'version_nbu':
+            campo.label = 'Versión NBU inicial'
+            campo.help_text = 'Vale antes de la primera versión vigente cargada abajo.'
+        return campo
 
 
 @admin.register(ValorUB)

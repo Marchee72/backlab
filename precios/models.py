@@ -148,11 +148,10 @@ class ItemTurner(models.Model):
 
 
 class RelacionTurner(models.Model):
-    """Código de factura (4 dígitos) -> análisis Turner, o un costo estimado cuando no hay equivalencia directa."""
+    """Código de factura (4 dígitos) -> análisis Turner, o costos cargados a mano (`costos`) cuando no hay equivalencia directa."""
 
     codigo_factura = models.CharField("código en la factura", max_length=4, unique=True)
     codigo_turner = models.CharField("código Turner", max_length=30, blank=True)
-    costo_estimado = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)  # pisa a `componentes`
     componentes = models.CharField(max_length=255, blank=True, help_text='códigos Turner separados por comas; el costo es la suma de sus precios')
     nota = models.CharField(max_length=255, blank=True)
     history = HistoricalRecords()
@@ -162,4 +161,22 @@ class RelacionTurner(models.Model):
         verbose_name_plural = 'relaciones Turner'
 
     def __str__(self):
-        return f'{self.codigo_factura} -> {self.codigo_turner or self.costo_estimado}'
+        return f'{self.codigo_factura} -> {self.codigo_turner or self.componentes or "costo manual"}'
+
+
+class CostoDerivacion(models.Model):
+    """Costo de derivar un análisis cargado a mano, desde una fecha. Pisa a `componentes` y al NBU, no a `codigo_turner`."""
+
+    relacion = models.ForeignKey(RelacionTurner, on_delete=models.CASCADE, related_name='costos')
+    importe = models.DecimalField(max_digits=14, decimal_places=2)
+    desde = models.DateField()
+    nota = models.CharField(max_length=255, blank=True)
+    history = HistoricalRecords()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['relacion', 'desde'], name='costoderivacion_unico')]
+        verbose_name = 'costo de derivación'
+        verbose_name_plural = 'costos de derivación'
+
+    def __str__(self):
+        return f'{self.importe} desde {self.desde:%d/%m/%Y}'

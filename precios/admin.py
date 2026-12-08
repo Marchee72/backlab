@@ -4,7 +4,7 @@ from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
 
 from .models import (
-    ExcepcionUB, ItemTurner, NomencladorTurner, ObraSocial, PracticaNBU, RelacionTurner, ValorUB, VersionNBU,
+    CostoDerivacion, ExcepcionUB, ItemTurner, NomencladorTurner, ObraSocial, PracticaNBU, RelacionTurner, ValorUB, VersionNBU,
     VersionNBUObraSocial)
 
 
@@ -76,10 +76,17 @@ class ExcepcionUBAdmin(SimpleHistoryAdmin):
     search_fields = ('codigo_nbu',)
 
 
+class CostoDerivacionInline(admin.TabularInline):
+    model = CostoDerivacion
+    extra = 1
+    ordering = ('-desde',)
+
+
 @admin.register(RelacionTurner)
 class RelacionTurnerAdmin(SimpleHistoryAdmin):
-    fields = ('codigo_factura', 'codigo_turner', 'componentes', 'costo_estimado', 'nota')
-    list_display = ('codigo_factura', 'codigo_turner', 'componentes', 'costo_estimado', 'nota')
+    fields = ('codigo_factura', 'codigo_turner', 'componentes', 'nota')
+    list_display = ('codigo_factura', 'codigo_turner', 'componentes', 'nota')
+    inlines = [CostoDerivacionInline]
     search_fields = ('codigo_factura', 'codigo_turner')
 
 

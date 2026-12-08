@@ -36,7 +36,7 @@ def test_pantallas_internas_no_marcan_otra_seccion(admin_client, db):
 
 
 def test_el_resto_de_la_app_conserva_su_menu(admin_client, db):
-    assert marcadas(ver(admin_client, reverse("pacientes:derivaciones"))) == ["Derivaciones"]
+    assert marcadas(ver(admin_client, reverse("pacientes:lista"))) == ["Pacientes"]
 
 
 def test_los_popups_van_al_cajon_y_solo_ellos_admiten_marco(admin_client, db):

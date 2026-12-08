@@ -67,15 +67,15 @@ Quitar `por_quien_atendio`/`FilaAtendio`, la vista, la URL, el template y la pes
 ### 5. Costo de derivación con vigencia
 
 - Nuevo modelo `CostoDerivacion(codigo_factura, importe, desde, nota)` con historial, único por `(codigo_factura, desde)`. Reemplaza a `RelacionTurner.costo_estimado`: migración de datos que crea un `CostoDerivacion` por cada `costo_estimado` con `desde = 2000-01-01` y luego borra el campo.
-- Precedencia del costo (igual que hoy, con fecha): costo manual vigente a la fecha del renglón → `codigo_turner` → `componentes` → NBU del nomenclador → sin costo. Tipo `'ESTIMADO'` para el manual, como hoy.
+- Precedencia del costo (igual que hoy, con fecha): `codigo_turner` → costo manual vigente a la fecha del renglón → `componentes` → NBU del nomenclador → sin costo. Tipo `'ESTIMADO'` para el manual, como hoy.
 - En el admin, los costos se cargan como inline dentro de la fila del análisis.
 
 ### 6. NBU y valor de U.B. por obra social
 
 - `ObraSocialAdmin`: `ValorUB` y la versión NBU (abajo) como inlines (tabular) dentro de la obra social, ordenado por `desde` descendente. Agregar un valor nuevo = nueva fila con su «desde».
 - Particular es una obra social más (`codigo="PARTICULAR"`); el Presupuesto ya usa su versión y valor. El aviso del Presupuesto que manda a cargar el valor apunta a la obra social Particular en Configuración.
-- **La versión NBU tiene vigencia** (decidido por el usuario: puede cambiar, y los meses anteriores se calculan con la versión que tenían). Nuevo modelo `VersionNBUObraSocial(obra_social, version, desde)` con historial, único por `(obra_social, desde)`, cargado como inline en la obra social igual que `ValorUB`. Migración de datos: una fila por obra social con su `version_nbu` actual y `desde = 2000-01-01`; después se quita `ObraSocial.version_nbu`.
-- `precios/servicios.py`: `versiones_nbu(os)` pasa a `versiones_nbu(os, fecha)` y toma la versión vigente a esa fecha (la más reciente con `desde <= fecha`; antes de la primera, la más antigua). Todos los llamadores pasan la fecha del renglón (`ub_de`, `precio_esperado`, Presupuesto con `hoy`, y cualquier otro: buscar `version_nbu` y `versiones_nbu` en todo el repo, incluidos `cargar_datos_iniciales`, la importación histórica, los lectores y el admin).
+- **La versión NBU tiene vigencia** (decidido por el usuario: puede cambiar, y los meses anteriores se calculan con la versión que tenían). Nuevo modelo `VersionNBUObraSocial(obra_social, version, desde)` con historial, único por `(obra_social, desde)`, cargado como inline en la obra social igual que `ValorUB`. `ObraSocial.version_nbu` se queda como **versión inicial**: la que vale antes de la primera vigencia (sin migración de datos; los 6 lugares que crean obras sociales no cambian). En el admin se rotula «versión NBU inicial».
+- `precios/servicios.py`: `versiones_nbu(os)` pasa a `versiones_nbu(os, fecha)`: arranca de la vigencia más reciente con `desde <= fecha`, o de `os.version_nbu` si no hay ninguna, y sigue la cadena de `base` como hoy. Todos los llamadores pasan la fecha (`ub_de`, Presupuesto con `hoy`).
 
 ### 7. Métricas con análisis propios
 

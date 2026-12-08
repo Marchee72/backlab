@@ -185,3 +185,17 @@ def test_txt_reemplaza_no_historica_conserva_recepcion(subir):
     f = cargar_factura(subir(FEDERADA), reemplazar=True)
     f.refresh_from_db()
     assert f.fecha_recepcion == date(2026, 11, 2)
+
+
+def test_reemplazar_factura_conserva_derivada(subir):
+    f = cargar_factura(subir(IAPOS))
+    f.prestaciones.filter(renglon=1).update(derivada=True)
+    f2 = cargar_factura(subir(IAPOS), reemplazar=True)
+    assert list(f2.prestaciones.filter(derivada=True).values_list("renglon", flat=True)) == [1]
+
+
+def test_reemplazar_no_conserva_derivada_si_cambio_el_codigo(subir):
+    f = cargar_factura(subir(IAPOS))
+    f.prestaciones.filter(renglon=1).update(derivada=True, codigo="9999")  # la factura nueva trae otro código en ese renglón
+    f2 = cargar_factura(subir(IAPOS), reemplazar=True)
+    assert not f2.prestaciones.filter(derivada=True).exists()

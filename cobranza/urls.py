@@ -14,6 +14,7 @@ urlpatterns = [
     path("", views.facturas, name="facturas"),
     path("factura/<int:pk>/", views.factura, name="factura"),
     path("factura/<int:pk>/movimiento/", views.movimiento, name="movimiento"),
+    path("factura/<int:pk>/renglon/<int:renglon>/derivada/", views.alternar_derivada, name="alternar_derivada"),
     path("factura/<int:pk>/datos/", views.factura_datos, name="factura_datos"),
     path("factura/<int:pk>/excepcion/<str:codigo>/", views.crear_excepcion, name="crear_excepcion"),
     path("factura/<int:pk>/error-ctb/<str:codigo>/", views.error_ctb, name="error_ctb"),

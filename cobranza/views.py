@@ -16,12 +16,13 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from control.models import Diferencia
 from precios.servicios import valor_ub
+from precios.turner import analisis_propios
 
 from .cargas import (
     ExcepcionConflicto, FacturaExistente, ObraSocialDesconocida, ReciboExistente, cargar_factura, cargar_recibos, crear_excepcion_desde_diferencia, marcar_error_ctb,
     vista_previa_factura, vista_previa_recibos)
 from .estados import ETIQUETAS, estado_de, parsear_importe
-from .models import Factura, Movimiento, Recibo
+from .models import Factura, Movimiento, Prestacion, Recibo
 
 MAX_BYTES = 2_000_000
 
@@ -178,8 +179,17 @@ def factura(request, pk):
     f = get_object_or_404(Factura.objects.select_related("obra_social").prefetch_related("movimientos__creado_por"), pk=pk)
     return render(request, "cobranza/factura_detalle.html", {
         "factura": f, "grupos": _filas(f), "estado": estado_de(f, timezone.localdate()),
-        "movimientos": f.movimientos.all(), "prestaciones": f.prestaciones.all(),
+        "movimientos": f.movimientos.all(), "prestaciones": f.prestaciones.all(), "propios": analisis_propios(),
         "tipos": ("REAJUSTE", "DEBITO", "AJUSTE")})
+
+
+@require_POST
+def alternar_derivada(request, pk, renglon):
+    """Marca o desmarca que un análisis propio de este renglón se derivó (falla de equipo, falta de reactivo)."""
+    p = get_object_or_404(Prestacion, factura_id=pk, renglon=renglon)
+    p.derivada = not p.derivada
+    p.save(update_fields=["derivada"])
+    return redirect(reverse("cobranza:factura", args=[pk]) + "#renglones")
 
 
 @require_POST

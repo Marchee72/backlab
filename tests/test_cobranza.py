@@ -195,3 +195,33 @@ def test_detalle_de_factura_consultas_acotadas(admin_client, os_prueba):
     with CaptureQueriesContext(connection) as muchas:
         admin_client.get(reverse("cobranza:factura", args=[f.pk]))
     assert len(muchas) == len(pocas)  # una consulta de valor U.B. por fecha, no por renglón
+
+
+def _con_renglones(os_prueba):
+    from cobranza.models import Prestacion
+    f = _factura(os_prueba, "300")
+    for i, codigo in enumerate(("0101", "0202"), 1):
+        Prestacion.objects.create(factura=f, renglon=i, fecha=date(2026, 10, 5), orden="O1", afiliado="A1",
+                                  codigo=codigo, descripcion=f"ANALISIS {codigo}", importe=D("150"))
+    return f
+
+
+def test_alternar_derivada(admin_client, os_prueba):
+    from precios.models import RelacionTurner
+    f = _con_renglones(os_prueba)
+    RelacionTurner.objects.create(codigo_factura="0101", propio=True)
+    url = reverse("cobranza:alternar_derivada", args=[f.pk, 1])
+    assert admin_client.get(url).status_code == 405
+    assert admin_client.post(url).status_code == 302
+    assert f.prestaciones.get(renglon=1).derivada is True
+    admin_client.post(url)
+    assert f.prestaciones.get(renglon=1).derivada is False
+
+
+def test_detalle_muestra_se_derivo_solo_en_propios(admin_client, os_prueba):
+    from precios.models import RelacionTurner
+    f = _con_renglones(os_prueba)
+    RelacionTurner.objects.create(codigo_factura="0101", propio=True)
+    html = admin_client.get(reverse("cobranza:factura", args=[f.pk])).content.decode()
+    assert reverse("cobranza:alternar_derivada", args=[f.pk, 1]) in html
+    assert reverse("cobranza:alternar_derivada", args=[f.pk, 2]) not in html

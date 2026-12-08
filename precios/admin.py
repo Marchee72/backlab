@@ -84,8 +84,10 @@ class CostoDerivacionInline(admin.TabularInline):
 
 @admin.register(RelacionTurner)
 class RelacionTurnerAdmin(SimpleHistoryAdmin):
-    fields = ('codigo_factura', 'codigo_turner', 'componentes', 'nota')
-    list_display = ('codigo_factura', 'codigo_turner', 'componentes', 'nota')
+    fields = ('codigo_factura', 'propio', 'codigo_turner', 'componentes', 'nota')
+    list_display = ('codigo_factura', 'propio', 'codigo_turner', 'componentes', 'nota')
+    list_editable = ('propio',)
+    list_filter = ('propio',)
     inlines = [CostoDerivacionInline]
     search_fields = ('codigo_factura', 'codigo_turner')
 

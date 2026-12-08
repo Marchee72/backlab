@@ -153,12 +153,13 @@ class RelacionTurner(models.Model):
     codigo_factura = models.CharField("código en la factura", max_length=4, unique=True)
     codigo_turner = models.CharField("código Turner", max_length=30, blank=True)
     componentes = models.CharField(max_length=255, blank=True, help_text='códigos Turner separados por comas; el costo es la suma de sus precios')
+    propio = models.BooleanField("propio", default=False, help_text="Lo hace el laboratorio; si no, se deriva.")
     nota = models.CharField(max_length=255, blank=True)
     history = HistoricalRecords()
 
     class Meta:
-        verbose_name = 'relación Turner'
-        verbose_name_plural = 'relaciones Turner'
+        verbose_name = 'análisis (costo)'
+        verbose_name_plural = 'análisis (costos)'
 
     def __str__(self):
         return f'{self.codigo_factura} -> {self.codigo_turner or self.componentes or "costo manual"}'

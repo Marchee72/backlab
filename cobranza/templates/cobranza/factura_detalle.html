@@ -85,9 +85,10 @@
 </div>
 {% else %}<p class="cobrado">Todos los renglones cierran con el precio esperado.</p>{% endif %}
 
-<h2 class="etiqueta">Prestaciones</h2>
+<h2 class="etiqueta" id="renglones">Prestaciones</h2>
 <div class="tabla-scroll"><table>
-  <thead><tr><th>Renglón</th><th>Fecha</th><th>Código</th><th>Descripción</th><th class="derecha">Importe</th><th class="derecha">Esperado</th><th class="derecha">Diferencia</th></tr></thead>
-  <tbody>{% for p in prestaciones %}<tr><td>{{ p.renglon }}</td><td>{{ p.fecha|date:"d/m/Y" }}</td><td>{{ p.codigo }}</td><td>{{ p.descripcion }}</td><td class="derecha">{{ p.importe|pesos }}</td><td class="derecha">{{ p.importe_esperado|pesos }}</td><td class="derecha">{% if p.importe_esperado is not None %}{{ p.diferencia|pesos }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+  <thead><tr><th>Renglón</th><th>Fecha</th><th>Código</th><th>Descripción</th><th class="derecha">Importe</th><th class="derecha">Esperado</th><th class="derecha">Diferencia</th><th>Realizado</th></tr></thead>
+  <tbody>{% for p in prestaciones %}<tr><td>{{ p.renglon }}</td><td>{{ p.fecha|date:"d/m/Y" }}</td><td>{{ p.codigo }}</td><td>{{ p.descripcion }}</td><td class="derecha">{{ p.importe|pesos }}</td><td class="derecha">{{ p.importe_esperado|pesos }}</td><td class="derecha">{% if p.importe_esperado is not None %}{{ p.diferencia|pesos }}{% else %}—{% endif %}</td>
+    <td>{% if p.codigo in propios %}<form method="post" action="{% url 'cobranza:alternar_derivada' factura.pk p.renglon %}">{% csrf_token %}{% if p.derivada %}<span class="chip marcada">Se derivó</span> {% endif %}<button class="accion" type="submit">{% if p.derivada %}Lo hizo el laboratorio{% else %}Se derivó{% endif %}</button></form>{% else %}<span class="nota">Derivado</span>{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% endblock %}

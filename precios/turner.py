@@ -72,6 +72,11 @@ def _validar(codigo_factura: str):
         raise ValueError(f'código de factura inválido: {codigo_factura!r} (se esperan 4 dígitos)')
 
 
+def analisis_propios() -> set[str]:
+    """Códigos de factura que hace el propio laboratorio (sin costo cargado)."""
+    return set(RelacionTurner.objects.filter(propio=True).values_list('codigo_factura', flat=True))
+
+
 def costo_turner(codigo_factura: str, fecha: date) -> Costo:
     """Costo de derivar el código de factura (4 dígitos, ej. "0005") con el nomenclador vigente a `fecha`."""
     _validar(codigo_factura)

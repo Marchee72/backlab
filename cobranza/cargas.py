@@ -98,15 +98,17 @@ def cargar_factura(archivo, reemplazar: bool = False) -> Factura:
         for k, v in campos.items():
             setattr(existente, k, v)
         existente.save()
+        marcadas = set(existente.prestaciones.filter(derivada=True).values_list("renglon", "codigo"))
         existente.prestaciones.all().delete()
         factura = existente
     else:
+        marcadas = set()
         factura = Factura.objects.create(
             numero=leida.numero, profesional_codigo=leida.profesional_codigo,
             fecha_recepcion=timezone.localdate(), **campos)
     Prestacion.objects.bulk_create(
         Prestacion(factura=factura, renglon=i, fecha=r.fecha, orden=r.orden, afiliado=r.afiliado,
-                   codigo=r.codigo, descripcion=r.descripcion, importe=r.importe)
+                   codigo=r.codigo, descripcion=r.descripcion, importe=r.importe, derivada=(i, r.codigo) in marcadas)
         for i, r in enumerate(leida.renglones, 1))
     recalcular_factura(factura)
     vincular_movimientos_pendientes(factura)

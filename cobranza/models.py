@@ -38,6 +38,7 @@ class Prestacion(models.Model):
     importe = models.DecimalField(max_digits=14, decimal_places=2)
     ub_esperada = models.DecimalField(max_digits=10, decimal_places=4, null=True, blank=True)
     importe_esperado = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    derivada = models.BooleanField("se derivó", default=False)  # solo cuenta si el análisis es propio
 
     class Meta:
         ordering = ["renglon"]

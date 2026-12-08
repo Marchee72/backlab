@@ -260,28 +260,6 @@ def prestaciones(request):
     return _pantalla(request, "prestaciones", "Prestaciones", "metricas/prestaciones.html", ctx, tabla)
 
 
-def atendio(request):
-    def ctx(d, h):
-        fs = c.por_quien_atendio(d, h)
-        g_at = None
-        if len(fs) >= 2:
-            et = [a.etiqueta for a in fs]
-            g_at = {
-                "horizontal": True, "etiquetas": et,
-                "modos": [
-                    {"id": "liquidado", "etiqueta": "Importe liquidado", "formato": "pesos", "color": "resalte",
-                     "valores": [_num(a.liquidado) for a in fs]},
-                    {"id": "pacientes", "etiqueta": "Pacientes", "formato": "numero", "color": "tinta",
-                     "valores": [a.pacientes for a in fs]},
-                ],
-            }
-        return {"filas": fs, "g_at": g_at}
-
-    def tabla(x):  # sin nombres de pacientes: §7.5 pide solo cantidad e importe
-        return (["Atendió", "Pacientes presentados", "Importe liquidado"], [[a.etiqueta, a.pacientes, a.liquidado] for a in x["filas"]])
-    return _pantalla(request, "atendio", "Por quién atendió", "metricas/atendio.html", ctx, tabla)
-
-
 def evolucion(request):
     g = request.GET
 

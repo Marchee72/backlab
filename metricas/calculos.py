@@ -14,8 +14,6 @@ from cobranza.estados import COBRO, estado_de
 from cobranza.models import Factura, Prestacion
 from control.models import Diferencia
 from core.utiles import mes as _mes
-from pacientes.cruce import construir_indice, cruzar
-from pacientes.models import PacientePresentado
 from precios.models import ObraSocial
 from precios.servicios import valor_ub
 from precios.turner import costos_turner
@@ -231,30 +229,6 @@ def perdidas(fs):
     """(análisis con resultado total negativo, de mayor a menor pérdida; prestaciones individuales con pérdida)."""
     analisis = sorted((a for a in por_analisis(fs) if a.resultado == "PIERDE"), key=lambda a: a.ganancia_total)
     return analisis, sorted((f for f in fs if f.ganancia is not None and f.ganancia < 0), key=lambda f: f.ganancia)
-
-
-@dataclass
-class FilaAtendio:
-    atendio: str  # "YACO" | "CANDE" | ""
-    pacientes: int
-    liquidado: Decimal
-
-    @property
-    def etiqueta(self):
-        return dict(PacientePresentado.ATENDIO).get(self.atendio, "Sin indicar")
-
-
-def por_quien_atendio(desde: date, hasta: date) -> list[FilaAtendio]:
-    """Pacientes de las presentaciones con fecha en [desde, hasta], por quién atendió, con lo liquidado en el cruce."""
-    pacientes = list(PacientePresentado.objects.filter(presentacion__fecha__gte=desde, presentacion__fecha__lte=hasta)
-                     .select_related("obra_social"))
-    indice = construir_indice(pacientes)
-    cuenta, liquidado = defaultdict(int), defaultdict(Decimal)
-    for p in pacientes:
-        k = p.atendio or ""
-        cuenta[k] += 1
-        liquidado[k] += cruzar(p, indice).liquidado
-    return [FilaAtendio(k, cuenta[k], liquidado[k]) for k in ("YACO", "CANDE", "") if cuenta[k]]
 
 
 def celdas_aproximadas(fs) -> set:

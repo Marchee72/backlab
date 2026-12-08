@@ -8,7 +8,7 @@
 </div>
 <nav class="submenu" aria-label="Pantallas de métricas">
   {% url 'metricas:resumen' as u_resumen %}{% url 'metricas:analisis' as u_analisis %}{% url 'metricas:obra_social' as u_os %}
-  {% url 'metricas:matriz' as u_matriz %}{% url 'metricas:perdidas' as u_perdidas %}{% url 'metricas:prestaciones' as u_prest %}{% url 'metricas:atendio' as u_atendio %}
+  {% url 'metricas:matriz' as u_matriz %}{% url 'metricas:perdidas' as u_perdidas %}{% url 'metricas:prestaciones' as u_prest %}
   {% url 'metricas:evolucion' as u_evol %}{% url 'metricas:pagos' as u_pagos %}{% url 'metricas:rankings' as u_rank %}
   <a href="{{ u_resumen }}?{{ qs_periodo }}"{% if pagina == 'resumen' %} aria-current="page"{% endif %}>Resumen</a>
   <a href="{{ u_analisis }}?{{ qs_periodo }}"{% if pagina == 'analisis' %} aria-current="page"{% endif %}>Por análisis</a>
@@ -19,7 +19,6 @@
   <a href="{{ u_evol }}?{{ qs_periodo }}"{% if pagina == 'evolucion' %} aria-current="page"{% endif %}>Evolución</a>
   <a href="{{ u_pagos }}?{{ qs_periodo }}"{% if pagina == 'pagos' %} aria-current="page"{% endif %}>Comportamiento de pago</a>
   <a href="{{ u_rank }}?{{ qs_periodo }}"{% if pagina == 'rankings' %} aria-current="page"{% endif %}>Rankings</a>
-  <a href="{{ u_atendio }}?{{ qs_periodo }}"{% if pagina == 'atendio' %} aria-current="page"{% endif %}>Por quién atendió</a>
 </nav>
 <form class="filtros" method="get" data-auto>
   <div class="pastilla-filtros">

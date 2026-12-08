@@ -17,7 +17,6 @@
       </div>
       <div class="grupo" role="group" aria-label="Pacientes"><b aria-hidden="true">Pacientes</b>
         <a href="{% url 'pacientes:lista' %}"{% if request.resolver_match.app_name == 'pacientes' and 'deriv' not in actual %} class="on" aria-current="page"{% endif %}>Pacientes</a>
-        <a href="{% url 'pacientes:derivaciones' %}"{% if 'deriv' in actual %} class="on" aria-current="page"{% endif %}>Derivaciones</a>
       </div>
       <div class="grupo" role="group" aria-label="Análisis y precios"><b aria-hidden="true">Análisis y precios</b>
         <a href="{% url 'metricas:resumen' %}"{% if request.resolver_match.app_name == 'metricas' %} class="on" aria-current="page"{% endif %}>Métricas</a>

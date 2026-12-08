@@ -11,7 +11,7 @@ from cobranza.cargas import cargar_factura, cargar_recibos
 from cobranza.models import Factura, Prestacion
 from core.exportar import respuesta_xlsx
 from metricas.calculos import (
-    filas, matriz, perdidas, por_analisis, por_obra_social, por_quien_atendio, resumen)
+    filas, matriz, perdidas, por_analisis, por_obra_social, resumen)
 from pacientes.models import PacientePresentado, Presentacion
 from precios.models import ObraSocial
 from precios.turner import costo_turner, costos_turner
@@ -97,22 +97,6 @@ def test_margen_none_con_facturado_cero_y_costo_none(db_octubre):
     assert _margen(D("5"), D("0")) is None and _margen(None, D("5")) is None
 
 
-def test_por_quien_atendio_sin_n_mas_1(db_octubre, django_assert_max_num_queries):
-    pres = Presentacion.objects.create(fecha=date(2026, 10, 20))
-    os_ = ObraSocial.objects.get(grupo="PAMI")
-    f = Factura.objects.get(obra_social=os_)
-    orden = f.prestaciones.first().orden
-    for i in range(30):
-        PacientePresentado.objects.create(
-            presentacion=pres, obra_social=os_, nombre=f"SECRETO{i}", autorizacion=orden if i == 0 else f"9{i}",
-            atendio="YACO" if i % 2 else "CANDE")
-    with django_assert_max_num_queries(10):
-        r = {x.atendio: x for x in por_quien_atendio(*OCT)}
-    assert r["CANDE"].pacientes == 15 and r["YACO"].pacientes == 15
-    assert r["CANDE"].liquidado > 0 and r["YACO"].liquidado == 0
-    assert not hasattr(r["YACO"], "nombre")
-
-
 def _filas_xlsx(client, nombre, **params):
     x = client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10", "formato": "xlsx", **params})
     assert x["Content-Type"] == XLSX, nombre
@@ -126,7 +110,7 @@ def test_pantallas_y_xlsx(admin_client, db_octubre):
     fs = filas(*OCT)
     esperado = {
         "resumen": 13, "analisis": len(por_analisis(fs)), "obra_social": len(por_obra_social(fs, OCT)),
-        "matriz": len(matriz(fs)[1]), "perdidas": len(perdidas(fs)[0]), "prestaciones": len(fs), "atendio": 1}
+        "matriz": len(matriz(fs)[1]), "perdidas": len(perdidas(fs)[0]), "prestaciones": len(fs)}
     for nombre, n in esperado.items():
         assert admin_client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10"}).status_code == 200, nombre
         x, filas_x = _filas_xlsx(admin_client, nombre)
@@ -134,8 +118,6 @@ def test_pantallas_y_xlsx(admin_client, db_octubre):
         assert b"SECRETO" not in x.content
     html = admin_client.get(reverse("metricas:analisis"), {"mes": "2026-10"}).content.decode()
     assert "≈" in html
-    html = admin_client.get(reverse("metricas:atendio"), {"mes": "2026-10"}).content.decode()
-    assert "fecha de presentación" in html
 
 
 def test_perdidas_exporta_las_dos_tablas(admin_client, db_octubre):

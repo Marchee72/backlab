@@ -91,4 +91,4 @@ These are the test fixtures. The verification figures are in spec §8 (for examp
 2. **The lab's own files are the source of truth.** Invoices override reference pages. The system proposes configuration (for example exceptions) from what the files show, and the user confirms it.
 3. **History is never rewritten silently.** Prices carry a validity date and every change is audited, so past months keep their numbers.
 4. **Loading is upload and review.** The monthly routine must be lighter than the Excel it replaces.
-5. **Answers on the go.** The key questions work from a phone: what is owed, what is late, what needs a claim.
+5. **Answers on the go.** The key questions work from a phone: what is owed, what is late, what is pending.

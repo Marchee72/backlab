@@ -49,24 +49,18 @@ def test_reemplazo_conserva_movimientos_y_estados(subir):
     from cobranza.cargas import cargar_recibos
     f = cargar_factura(subir(IAPOS))
     cargar_recibos(subir("recibos/RECIBOS301126-160.pdf"))
-    d = f.diferencias.get(tipo="PRECIO"); d.estado = "RECLAMADA"; d.save()
+    d = f.diferencias.get(tipo="PRECIO"); d.estado = "DESCARTADA"; d.save()
     f2 = cargar_factura(subir(IAPOS), reemplazar=True)
     assert f2.id == f.id and f2.movimientos.count() == 1
-    assert f2.diferencias.get(tipo="PRECIO").estado == "RECLAMADA"
+    assert f2.diferencias.get(tipo="PRECIO").estado == "DESCARTADA"
 
 
 def test_reemplazo_conserva_id_y_estados(subir):
     f = cargar_factura(subir(IAPOS))
-    d = f.diferencias.get(tipo="PRECIO"); d.estado = "RECLAMADA"; d.save()
+    d = f.diferencias.get(tipo="PRECIO"); d.estado = "DESCARTADA"; d.save()
     f2 = cargar_factura(subir(IAPOS), reemplazar=True)
     assert f2.id == f.id and f2.prestaciones.count() == 21
-    assert f2.diferencias.get(tipo="PRECIO").estado == "RECLAMADA"
-
-
-def test_fecha_limite_reclamo(subir, settings):
-    f = cargar_factura(subir(IAPOS))
-    d = f.diferencias.get(tipo="PRECIO")
-    assert d.fecha_limite_reclamo == f.fecha_recepcion + timedelta(days=settings.BACKLAB_DIAS_RECLAMO)
+    assert f2.diferencias.get(tipo="PRECIO").estado == "DESCARTADA"
 
 
 def test_archivo_invalido_no_guarda_nada(db):

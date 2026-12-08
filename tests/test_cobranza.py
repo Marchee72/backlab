@@ -98,12 +98,11 @@ def test_movimiento_manual_valida(admin_client, os_prueba, datos):
     assert f.movimientos.count() == 0
 
 
-def test_fecha_recepcion_recalcula_limites(admin_client, os_prueba):
+def test_fecha_recepcion_y_observaciones(admin_client, os_prueba):
     f = _factura(os_prueba, "1000")
-    d = Diferencia.objects.create(clave="TOTAL:x:", tipo="TOTAL_FACTURA", descripcion="d", factura=f)
     r = admin_client.post(reverse("cobranza:factura_datos", args=[f.pk]), {"fecha_recepcion": "2026-11-10", "observaciones": "ok"}, follow=True)
-    d.refresh_from_db(); f.refresh_from_db()
-    assert d.fecha_limite_reclamo == date(2027, 1, 9) and f.observaciones == "ok" and f.fecha_recepcion == date(2026, 11, 10)
+    f.refresh_from_db()
+    assert f.observaciones == "ok" and f.fecha_recepcion == date(2026, 11, 10)
     assert "admin" in r.content.decode()
 
 
@@ -176,19 +175,6 @@ def test_parsear_importe_rechaza_fuera_de_rango():
 def test_parsear_importe_punto_decimal_sugiere_coma():
     with pytest.raises(ValueError, match="usá coma para los decimales"):
         parsear_importe("1234.56")
-
-
-def test_fecha_recepcion_no_pisa_el_limite_de_las_diferencias_del_recibo(admin_client, os_prueba):
-    from cobranza.models import Recibo
-    f = _factura(os_prueba, "1000")
-    r = Recibo.objects.create(numero="1", fecha=date(2026, 11, 30), profesional_codigo="P", profesional_nombre="X",
-                              subtotal=0, total_retenciones=0, neto=0)
-    pct = Diferencia.objects.create(clave="PCT:x:0:", tipo="PORCENTAJE_RECIBO", descripcion="d", factura=f, recibo=r,
-                                    fecha_limite_reclamo=date(2027, 1, 29))
-    tot = Diferencia.objects.create(clave="TOTAL:x:", tipo="TOTAL_FACTURA", descripcion="d", factura=f)
-    admin_client.post(reverse("cobranza:factura_datos", args=[f.pk]), {"fecha_recepcion": "2026-11-10", "observaciones": ""})
-    pct.refresh_from_db(); tot.refresh_from_db()
-    assert pct.fecha_limite_reclamo == date(2027, 1, 29) and tot.fecha_limite_reclamo == date(2027, 1, 9)
 
 
 def test_detalle_de_factura_consultas_acotadas(admin_client, os_prueba):

@@ -1,9 +1,6 @@
-from django.conf import settings
 from django.contrib import messages
-from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from precios.models import ObraSocial
@@ -11,7 +8,7 @@ from precios.models import ObraSocial
 from .models import Diferencia
 from .registro import cambiar_estado
 
-ESTADOS_DEFECTO = ["PENDIENTE", "RECLAMADA"]
+ESTADOS_DEFECTO = ["PENDIENTE"]
 
 
 def diferencias(request):
@@ -22,12 +19,7 @@ def diferencias(request):
         qs = qs.filter(tipo=g["tipo"])
     if g.get("obra"):
         qs = qs.filter(factura__obra_social__grupo=g["obra"])
-    filas = list(qs.order_by(F("fecha_limite_reclamo").asc(nulls_last=True), "detectada", "pk"))
-    hoy = timezone.localdate()
-    for d in filas:
-        d.dias = (d.fecha_limite_reclamo - hoy).days if d.fecha_limite_reclamo else None
-        d.alerta = "" if d.dias is None else "vencida" if d.dias < 0 else (
-            "urgente" if d.dias <= settings.BACKLAB_DIAS_AVISO_RECLAMO else "")
+    filas = list(qs.order_by("detectada", "pk"))
     tope = max((abs(d.monto) for d in filas if d.monto), default=1)  # barra llena = la mayor diferencia mostrada
     return render(request, "control/diferencias.html", {
         "tope": tope,

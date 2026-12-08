@@ -16,10 +16,10 @@
 {% if diferencias %}
 <div class="tabla-scroll">
 <table class="tabla-diferencias" style="--tope:{{ tope|stringformat:'.0f' }}">
-  <thead><tr><th>Análisis</th><th data-sin-orden>De menos ← → de más</th><th class="derecha">Monto</th><th>Factura / recibo</th><th>Límite de reclamo</th><th>Estado</th><th data-sin-orden><span class="oculto">Cambiar</span></th></tr></thead>
+  <thead><tr><th>Análisis</th><th data-sin-orden>De menos ← → de más</th><th class="derecha">Monto</th><th>Factura / recibo</th><th>Estado</th><th data-sin-orden><span class="oculto">Cambiar</span></th></tr></thead>
   <tbody>
   {% for d in diferencias %}{% with p=d.prestacion %}
-  <tr{% if d.alerta %} class="{{ d.alerta }}"{% endif %}>
+  <tr>
     <td><span class="analisis">{% if p %}{{ p.codigo }} {{ p.descripcion }}{% else %}{{ d.descripcion }}{% endif %}</span>{% if d.tipo != "PRECIO" %}<span class="nota">{{ d.tipo }}</span>{% endif %}
         {% if d.paciente %}<a href="{% url 'pacientes:detalle' d.paciente.presentacion_id %}">{{ d.paciente.nombre }}</a>{% endif %}{% if d.derivacion %}<a href="{% url 'pacientes:derivaciones' %}?mes={{ d.derivacion.fecha|date:'Y-m' }}">Derivación {{ d.derivacion.documento }}</a>{% endif %}
         {% if d.nota %}<span class="nota">{{ d.nota }}</span>{% endif %}</td>
@@ -27,10 +27,7 @@
     <td class="derecha"><b>{{ d.monto|pesos }}</b></td>
     <td>{% if d.factura %}<a href="{% url 'cobranza:factura' d.factura.pk %}">Factura {{ d.factura.numero }}</a> · {{ d.factura.obra_social.nombre }}{% endif %}
         {% if d.recibo %}{% if d.factura %}<br>{% endif %}Recibo {{ d.recibo.numero }} ({{ d.recibo.fecha|date:"d/m/Y" }}){% endif %}</td>
-    <td>{% if d.fecha_limite_reclamo %}{{ d.fecha_limite_reclamo|date:"d/m/Y" }}
-      {% if d.alerta == "vencida" %}<br><span class="chip vencida-p">Vencida hace {% widthratio d.dias -1 1 %} días</span>
-      {% elif d.alerta == "urgente" %}<br><span class="chip parcial">{% if d.dias == 0 %}Vence hoy{% else %}Vence en {{ d.dias }} días{% endif %}</span>{% endif %}{% endif %}</td>
-    <td><span class="chip {% if d.estado == 'PENDIENTE' %}parcial{% elif d.estado == 'RESUELTA' %}completo{% elif d.estado == 'RECLAMADA' %}marcada{% else %}neutro{% endif %}">{{ d.estado }}</span></td>
+    <td><span class="chip {% if d.estado == 'PENDIENTE' %}parcial{% elif d.estado == 'RESUELTA' %}completo{% else %}neutro{% endif %}">{{ d.estado }}</span></td>
     <td><button class="accion" type="button" data-abrir="cambiar-diferencia" data-accion="{% url 'control:cambiar' d.pk %}{% if query %}?{{ query }}{% endif %}" data-de="{{ d.descripcion }}" data-campo-estado="{{ d.estado }}" data-campo-nota="{{ d.nota }}">Cambiar<span class="oculto"> estado o nota</span></button></td>
   </tr>
   {% endwith %}{% endfor %}
@@ -44,7 +41,7 @@
   <p class="nota" data-de></p>
   <form class="campos" method="post">{% csrf_token %}
     <label class="entero">Estado <select name="estado" autofocus>{% for e in estados %}<option>{{ e }}</option>{% endfor %}</select></label>
-    <label class="entero">Nota (obligatoria al descartar) <textarea name="nota" rows="4" placeholder="Motivo del cambio o detalle del reclamo"></textarea></label>
+    <label class="entero">Nota (obligatoria al descartar) <textarea name="nota" rows="4" placeholder="Motivo del cambio"></textarea></label>
     <div class="pie entero"><button class="boton" type="submit">Guardar</button></div>
   </form>
   </div>

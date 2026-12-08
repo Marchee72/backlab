@@ -1,6 +1,5 @@
 from datetime import date, timedelta
 
-from django.conf import settings
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -228,11 +227,8 @@ def factura_datos(request, pk):
         f.fecha_recepcion = nueva
         f.save(update_fields=["observaciones", "fecha_recepcion"])
         if nueva != anterior:
-            # las diferencias de un recibo (PCT) vencen desde la fecha del recibo, no desde la recepción
-            f.diferencias.filter(recibo=None).update(fecha_limite_reclamo=nueva + timedelta(days=settings.BACKLAB_DIAS_RECLAMO))
             messages.success(
-                request, f"Fecha de recepción cambiada de {anterior:%d/%m/%Y} a {nueva:%d/%m/%Y} por {request.user.get_username()}; "
-                         "se recalcularon las fechas límite de reclamo.")
+                request, f"Fecha de recepción cambiada de {anterior:%d/%m/%Y} a {nueva:%d/%m/%Y} por {request.user.get_username()}.")
         else:
             messages.success(request, "Datos guardados.")
     return redirect("cobranza:factura", pk=pk)

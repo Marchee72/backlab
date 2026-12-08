@@ -17,7 +17,7 @@ from control.models import Diferencia
 from metricas.calculos import analisis_mas_pedidos, filas, periodo_de
 from pacientes.models import Derivacion
 
-ABIERTAS = ("PENDIENTE", "RECLAMADA")
+ABIERTAS = ("PENDIENTE",)
 CERO = Decimal(0)
 
 

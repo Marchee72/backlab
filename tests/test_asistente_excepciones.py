@@ -154,14 +154,14 @@ def test_nota_ctb_sobrevive_recalculo(subir):
     assert d.nota.startswith("Error del CTB") and d.estado == "PENDIENTE"
 
 
-def test_error_ctb_no_baja_reclamada(subir):
+def test_error_ctb_deja_pendiente(subir):
     f = cargar_factura(subir(PAMI))
     d = f.diferencias.filter(tipo="PRECIO").first()
-    d.estado = "RECLAMADA"
+    d.estado = "DESCARTADA"
     d.save()
     marcar_error_ctb(d, "ojo")
     d.refresh_from_db()
-    assert d.estado == "RECLAMADA" and d.nota == "Error del CTB: ojo"
+    assert d.estado == "PENDIENTE" and d.nota == "Error del CTB: ojo"
 
 
 @pytest.mark.parametrize("nota", ["", "   "])

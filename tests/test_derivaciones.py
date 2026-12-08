@@ -45,7 +45,6 @@ def test_precio_distinto_genera_diferencia(os_prueba):
     d = _deriv(_precio_urocultivo() + 100, _paciente(os_prueba))
     dif = Diferencia.objects.get(clave=f"DERIV:{d.id}:")
     assert (dif.tipo, dif.monto, dif.derivacion_id) == ("DERIVACION_PRECIO", Decimal("100.00"), d.id)
-    assert dif.fecha_limite_reclamo == date(2027, 2, 1)
 
 
 def test_iva_se_descuenta(db):

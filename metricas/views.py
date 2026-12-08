@@ -77,7 +77,8 @@ def resumen(request):
         return (["Concepto", "Valor"], [
             ["Prestaciones con costo", r.con_costo], ["Prestaciones sin costo", r.sin_costo],
             ["Facturado", r.facturado], ["Facturado con costo", r.facturado_con_costo],
-            ["Facturado sin costo", r.facturado_sin_costo], ["Costo", r.costo], ["Ganancia", r.ganancia],
+            ["Facturado sin costo", r.facturado_sin_costo], ["Prestaciones propias", r.propios],
+            ["Facturado propios", r.facturado_propios], ["Costo", r.costo], ["Ganancia", r.ganancia],
             ["Margen %", _pct(r.margen)], ["Análisis que pierden", r.analisis_que_pierden],
             ["Cobrado", r.cobrado], ["Saldo pendiente", r.saldo_pendiente],
             ["Diferencias pendientes", r.diferencias_pendientes], ["Incluye costos aproximados", "Sí" if r.aproximado else "No"]])
@@ -154,10 +155,10 @@ def obra_social(request):
 
     def tabla(x):
         return (["Obra social", "Facturas", "Prestaciones", "Con costo", "Total facturado", "Facturado con costo", "Costo",
-                 "Ganancia", "Margen %", "Prestaciones con pérdida", "Pérdida $", "Facturado sin costo",
+                 "Ganancia", "Margen %", "Prestaciones con pérdida", "Pérdida $", "Facturado sin costo", "Facturado propios",
                  "Control (renglones − total)", "Facturas con diferencia"],
                 [[o.grupo, o.facturas, o.prestaciones, o.con_costo, o.total_facturado, o.facturado_con_costo, o.costo,
-                  o.ganancia, _pct(o.margen), o.con_perdida, o.perdida, o.facturado_sin_costo, o.control, o.facturas_con_diferencia] for o in x["filas"]])
+                  o.ganancia, _pct(o.margen), o.con_perdida, o.perdida, o.facturado_sin_costo, o.facturado_propios, o.control, o.facturas_con_diferencia] for o in x["filas"]])
     return _pantalla(request, "obra_social", "Margen por obra social", "metricas/obra_social.html", ctx, tabla)
 
 

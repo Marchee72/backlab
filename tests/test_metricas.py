@@ -109,7 +109,7 @@ def test_pantallas_y_xlsx(admin_client, db_octubre):
     PacientePresentado.objects.create(presentacion=pres, obra_social=ObraSocial.objects.get(grupo="PAMI"), nombre="SECRETO", atendio="YACO")
     fs = filas(*OCT)
     esperado = {
-        "resumen": 13, "analisis": len(por_analisis(fs)), "obra_social": len(por_obra_social(fs, OCT)),
+        "resumen": 15, "analisis": len(por_analisis(fs)), "obra_social": len(por_obra_social(fs, OCT)),
         "matriz": len(matriz(fs)[1]), "perdidas": len(perdidas(fs)[0]), "prestaciones": len(fs)}
     for nombre, n in esperado.items():
         assert admin_client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10"}).status_code == 200, nombre
@@ -210,3 +210,47 @@ def test_periodo_por_defecto_es_ultimo_mes_no_historico(admin_client, os_prueba)
 
 def test_nav_apunta_a_metricas(admin_client, db):
     assert f'href="{reverse("metricas:resumen")}"' in admin_client.get(reverse("inicio")).content.decode()
+
+
+def test_propio_no_cuenta_como_sin_costo(os_prueba):
+    from precios.models import RelacionTurner
+    _fac(os_prueba, "P1", "300", ["100", "200"])
+    RelacionTurner.objects.create(codigo_factura="0005", propio=True)
+    fs = filas(*OCT)
+    assert all(f.tipo_costo == "PROPIO" and f.costo is None and f.ganancia is None for f in fs)
+    r = resumen(fs)
+    assert (r.propios, r.facturado_propios, r.sin_costo, r.facturado_sin_costo) == (2, D("300"), 0, 0)
+    assert por_analisis(fs)[0].resultado == "PROPIO"
+    [o] = por_obra_social(fs, OCT)
+    assert (o.facturado_propios, o.facturado_sin_costo) == (D("300"), 0)
+
+
+def test_propio_derivado_usa_costo_de_derivacion(os_prueba):
+    from precios.models import CostoDerivacion, RelacionTurner
+    f = _fac(os_prueba, "P1", "100", ["100"])
+    r = RelacionTurner.objects.create(codigo_factura="0005", propio=True)
+    CostoDerivacion.objects.create(relacion=r, importe=D("30"), desde=date(2026, 1, 1))
+    f.prestaciones.update(derivada=True)
+    [fila] = filas(*OCT)
+    assert (fila.tipo_costo, fila.costo, fila.ganancia) == ("ESTIMADO", D("30"), D("70"))
+
+
+def test_propio_derivado_sin_costo_es_sin_costo(os_prueba):
+    from precios.models import NomencladorTurner, RelacionTurner
+    NomencladorTurner.objects.all().delete()
+    f = _fac(os_prueba, "P1", "100", ["100"])
+    RelacionTurner.objects.create(codigo_factura="0005", propio=True)
+    f.prestaciones.update(derivada=True)
+    r = resumen(filas(*OCT))
+    assert (r.sin_costo, r.propios) == (1, 0)
+
+
+def test_pantallas_muestran_propios(admin_client, os_prueba):
+    from precios.models import RelacionTurner
+    _fac(os_prueba, "P1", "300", ["100", "200"])
+    RelacionTurner.objects.create(codigo_factura="0005", propio=True)
+    html = admin_client.get(reverse("metricas:resumen"), {"mes": "2026-10"}).content.decode()
+    assert "2 propios" in html and "Facturado propios" in html
+    assert "Fact. propios" in admin_client.get(reverse("metricas:obra_social"), {"mes": "2026-10"}).content.decode()
+    _, filas_x = _filas_xlsx(admin_client, "resumen")
+    assert ["Facturado propios", 300] in filas_x

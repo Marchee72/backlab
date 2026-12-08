@@ -6,7 +6,7 @@
   <div class="kpi-card">
     <span class="etiqueta">Facturado</span>
     <span class="cifra-kpi">{{ r.facturado|pesos }}</span>
-    <p class="nota">{{ r.con_costo }} con costo · {{ r.sin_costo }} sin costo</p>
+    <p class="nota">{{ r.con_costo }} con costo · {{ r.sin_costo }} sin costo{% if r.propios %} · {{ r.propios }} propios{% endif %}</p>
   </div>
   <div class="kpi-card">
     <span class="etiqueta">Costo{% if r.aproximado %} ≈{% endif %}</span>
@@ -54,6 +54,8 @@
   <tr><th scope="row">Facturado</th><td class="derecha">{{ r.facturado|pesos }}</td></tr>
   <tr><th scope="row">Facturado con costo</th><td class="derecha">{{ r.facturado_con_costo|pesos }}</td></tr>
   <tr><th scope="row">Facturado sin costo</th><td class="derecha">{{ r.facturado_sin_costo|pesos }}</td></tr>
+  <tr><th scope="row">Prestaciones propias</th><td class="derecha">{{ r.propios }}</td></tr>
+  <tr><th scope="row">Facturado propios <span class="nota">(sin costo cargado)</span></th><td class="derecha">{{ r.facturado_propios|pesos }}</td></tr>
   <tr><th scope="row">Costo{% if r.aproximado %} ≈{% endif %}</th><td class="derecha">{% if r.aproximado %}≈ {% endif %}{{ r.costo|pesos }}</td></tr>
   <tr><th scope="row">Análisis que pierden{% if r.aproximado %} ≈{% endif %}</th><td class="derecha">{% if r.aproximado %}≈ {% endif %}{{ r.analisis_que_pierden }}</td></tr>
   <tr><th scope="row">Cobrado</th><td class="derecha cobrado">{{ r.cobrado|pesos }}</td></tr>

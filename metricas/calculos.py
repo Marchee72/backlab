@@ -16,7 +16,7 @@ from control.models import Diferencia
 from core.utiles import mes as _mes
 from precios.models import ObraSocial
 from precios.servicios import valor_ub
-from precios.turner import Costo, analisis_propios, costos_turner
+from precios.turner import Costo, costos_turner, es_propio as _propio_a, tipos_propio
 
 CERO = Decimal(0)
 SIN_COSTO_PROPIO = Costo(None, "PROPIO", "", False)  # lo hace el laboratorio: todavía no se carga su costo
@@ -73,8 +73,8 @@ def filas(desde: date, hasta: date) -> list[FilaPrestacion]:
     qs = (Prestacion.objects.filter(factura__periodo__gte=desde, factura__periodo__lte=hasta, factura__historica=False)
           .select_related("factura__obra_social").order_by("factura__periodo", "factura__numero", "renglon"))
     prs = list(qs)
-    propios = analisis_propios()
-    es_propio = {p.pk: p.codigo in propios and not p.derivada for p in prs}
+    tipos = tipos_propio()
+    es_propio = {p.pk: _propio_a(tipos, p.codigo, p.fecha) and not p.derivada for p in prs}
     costos = costos_turner({(p.codigo, p.fecha) for p in prs if not es_propio[p.pk]})
     out = []
     for p in prs:

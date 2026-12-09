@@ -15,7 +15,7 @@ from metricas.calculos import (
 from pacientes.models import PacientePresentado, Presentacion
 from precios.models import ObraSocial
 from precios.turner import costo_turner, costos_turner
-from tests.conftest import leer_asset, subir_bytes
+from tests.conftest import leer_asset, marcar_propio, subir_bytes
 
 D = Decimal
 OCT = (date(2026, 10, 1), date(2026, 10, 31))
@@ -213,9 +213,8 @@ def test_nav_apunta_a_metricas(admin_client, db):
 
 
 def test_propio_no_cuenta_como_sin_costo(os_prueba):
-    from precios.models import RelacionTurner
     _fac(os_prueba, "P1", "300", ["100", "200"])
-    RelacionTurner.objects.create(codigo_factura="0005", propio=True)
+    marcar_propio("0005")
     fs = filas(*OCT)
     assert all(f.tipo_costo == "PROPIO" and f.costo is None and f.ganancia is None for f in fs)
     r = resumen(fs)
@@ -226,9 +225,9 @@ def test_propio_no_cuenta_como_sin_costo(os_prueba):
 
 
 def test_propio_derivado_usa_costo_de_derivacion(os_prueba):
-    from precios.models import CostoDerivacion, RelacionTurner
+    from precios.models import CostoDerivacion
     f = _fac(os_prueba, "P1", "100", ["100"])
-    r = RelacionTurner.objects.create(codigo_factura="0005", propio=True)
+    r = marcar_propio("0005")
     CostoDerivacion.objects.create(relacion=r, importe=D("30"), desde=date(2026, 1, 1))
     f.prestaciones.update(derivada=True)
     [fila] = filas(*OCT)
@@ -236,19 +235,18 @@ def test_propio_derivado_usa_costo_de_derivacion(os_prueba):
 
 
 def test_propio_derivado_sin_costo_es_sin_costo(os_prueba):
-    from precios.models import NomencladorTurner, RelacionTurner
+    from precios.models import NomencladorTurner
     NomencladorTurner.objects.all().delete()
     f = _fac(os_prueba, "P1", "100", ["100"])
-    RelacionTurner.objects.create(codigo_factura="0005", propio=True)
+    marcar_propio("0005")
     f.prestaciones.update(derivada=True)
     r = resumen(filas(*OCT))
     assert (r.sin_costo, r.propios) == (1, 0)
 
 
 def test_pantallas_muestran_propios(admin_client, os_prueba):
-    from precios.models import RelacionTurner
     _fac(os_prueba, "P1", "300", ["100", "200"])
-    RelacionTurner.objects.create(codigo_factura="0005", propio=True)
+    marcar_propio("0005")
     html = admin_client.get(reverse("metricas:resumen"), {"mes": "2026-10"}).content.decode()
     assert "2 propios" in html and "Facturado propios" in html
     assert "Fact. propios" in admin_client.get(reverse("metricas:obra_social"), {"mes": "2026-10"}).content.decode()
@@ -308,3 +306,10 @@ def test_resumen_muestra_cobrado_posterior(admin_client, os_prueba):
     _cobro(f, "PAGO", "95", date(2026, 11, 15)); _cobro(f, "AJUSTE", "5", date(2026, 12, 1), recibo=False)
     html = admin_client.get(reverse("metricas:resumen"), {"mes": "2026-10"}).content.decode()
     assert "Incluye $ 100,00 cobrados en meses posteriores" in html and "15/11/2026" in html and "ajuste manual" in html
+
+
+def test_marcar_propio_no_cambia_meses_anteriores(os_prueba):
+    _fac(os_prueba, "P1", "100", ["100"])  # renglones de octubre
+    marcar_propio("0005", date(2026, 11, 1))
+    [fila] = filas(*OCT)
+    assert fila.tipo_costo != "PROPIO" and fila.costo is not None

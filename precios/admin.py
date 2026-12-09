@@ -1,11 +1,13 @@
 from django.contrib import admin
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
 
 from .models import (
-    CostoDerivacion, ExcepcionUB, ItemTurner, NomencladorTurner, ObraSocial, PracticaNBU, RelacionTurner, ValorUB, VersionNBU,
-    VersionNBUObraSocial)
+    CostoDerivacion, ExcepcionUB, ItemTurner, NomencladorTurner, ObraSocial, PracticaNBU, RelacionTurner, TipoAnalisis,
+    ValorUB, VersionNBU, VersionNBUObraSocial)
+from .turner import es_propio
 
 
 @admin.register(VersionNBU)
@@ -76,6 +78,12 @@ class ExcepcionUBAdmin(SimpleHistoryAdmin):
     search_fields = ('codigo_nbu',)
 
 
+class TipoAnalisisInline(admin.TabularInline):
+    model = TipoAnalisis
+    extra = 1
+    ordering = ('-desde',)
+
+
 class CostoDerivacionInline(admin.TabularInline):
     model = CostoDerivacion
     extra = 1
@@ -84,11 +92,14 @@ class CostoDerivacionInline(admin.TabularInline):
 
 @admin.register(RelacionTurner)
 class RelacionTurnerAdmin(SimpleHistoryAdmin):
-    fields = ('codigo_factura', 'propio', 'codigo_turner', 'componentes', 'nota')
-    list_display = ('codigo_factura', 'propio', 'codigo_turner', 'componentes', 'nota')
-    list_editable = ('propio',)
-    list_filter = ('propio',)
-    inlines = [CostoDerivacionInline]
+    fields = ('codigo_factura', 'codigo_turner', 'componentes', 'nota')
+    list_display = ('codigo_factura', 'propio_hoy', 'codigo_turner', 'componentes', 'nota')
+    inlines = [TipoAnalisisInline, CostoDerivacionInline]
+
+    @admin.display(description='Propio hoy', boolean=True)
+    def propio_hoy(self, obj):
+        return es_propio({obj.codigo_factura: [(t.desde, t.propio) for t in obj.tipos.order_by('-desde')]},
+                         obj.codigo_factura, timezone.localdate())
     search_fields = ('codigo_factura', 'codigo_turner')
 
 

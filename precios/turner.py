@@ -9,7 +9,7 @@ from django.db import transaction
 from core.models import ArchivoSubido
 
 from .lectores.turner_pdf import leer_turner_pdf
-from .models import CostoDerivacion, ItemTurner, NomencladorTurner, RelacionTurner
+from .models import CostoDerivacion, ItemTurner, NomencladorTurner, RelacionTurner, TipoAnalisis
 
 LIMITE_LISTA = 50
 PERFIL_LIPIDICO = ('C', 'HDL', 'LDL', 'TGL')  # colesterol total, HDL, LDL, triglicéridos
@@ -72,9 +72,17 @@ def _validar(codigo_factura: str):
         raise ValueError(f'código de factura inválido: {codigo_factura!r} (se esperan 4 dígitos)')
 
 
-def analisis_propios() -> set[str]:
-    """Códigos de factura que hace el propio laboratorio (sin costo cargado)."""
-    return set(RelacionTurner.objects.filter(propio=True).values_list('codigo_factura', flat=True))
+def tipos_propio() -> dict[str, list[tuple[date, bool]]]:
+    """{código de factura: [(desde, propio)]} del más nuevo al más viejo, en una consulta."""
+    tipos = defaultdict(list)
+    for codigo, desde, propio in TipoAnalisis.objects.order_by('-desde').values_list('relacion__codigo_factura', 'desde', 'propio'):
+        tipos[codigo].append((desde, propio))
+    return tipos
+
+
+def es_propio(tipos, codigo_factura: str, fecha: date) -> bool:
+    """Si el laboratorio hacía ese análisis a `fecha` (`tipos`: de `tipos_propio`). Sin configurar: derivado."""
+    return next((propio for desde, propio in tipos.get(codigo_factura, ()) if desde <= fecha), False)
 
 
 def costo_turner(codigo_factura: str, fecha: date) -> Costo:

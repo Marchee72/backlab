@@ -153,7 +153,6 @@ class RelacionTurner(models.Model):
     codigo_factura = models.CharField("código en la factura", max_length=4, unique=True)
     codigo_turner = models.CharField("código Turner", max_length=30, blank=True)
     componentes = models.CharField(max_length=255, blank=True, help_text='códigos Turner separados por comas; el costo es la suma de sus precios')
-    propio = models.BooleanField("propio", default=False, help_text="Lo hace el laboratorio; si no, se deriva.")
     nota = models.CharField(max_length=255, blank=True)
     history = HistoricalRecords()
 
@@ -181,3 +180,20 @@ class CostoDerivacion(models.Model):
 
     def __str__(self):
         return f'{self.importe} desde {self.desde:%d/%m/%Y}'
+
+
+class TipoAnalisis(models.Model):
+    """Desde `desde`, el análisis lo hace el laboratorio (`propio`) o se deriva. Sin filas: derivado."""
+
+    relacion = models.ForeignKey(RelacionTurner, on_delete=models.CASCADE, related_name='tipos')
+    propio = models.BooleanField("propio", default=True, help_text="Tildado: lo hace el laboratorio. Sin tildar: se deriva.")
+    desde = models.DateField()
+    history = HistoricalRecords()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['relacion', 'desde'], name='tipoanalisis_unico')]
+        verbose_name = 'propio o derivado'
+        verbose_name_plural = 'propio o derivado (por fecha)'
+
+    def __str__(self):
+        return f'{"Propio" if self.propio else "Derivado"} desde {self.desde:%d/%m/%Y}'

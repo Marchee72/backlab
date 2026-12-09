@@ -16,7 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from control.models import Diferencia
 from precios.servicios import valor_ub
-from precios.turner import analisis_propios
+from precios.turner import es_propio, tipos_propio
 
 from .cargas import (
     ExcepcionConflicto, FacturaExistente, ObraSocialDesconocida, ReciboExistente, cargar_factura, cargar_recibos, crear_excepcion_desde_diferencia, marcar_error_ctb,
@@ -177,9 +177,13 @@ def facturas(request):
 
 def factura(request, pk):
     f = get_object_or_404(Factura.objects.select_related("obra_social").prefetch_related("movimientos__creado_por"), pk=pk)
+    tipos = tipos_propio()
+    prestaciones = list(f.prestaciones.all())
+    for p in prestaciones:
+        p.propio = es_propio(tipos, p.codigo, p.fecha)
     return render(request, "cobranza/factura_detalle.html", {
         "factura": f, "grupos": _filas(f), "estado": estado_de(f, timezone.localdate()),
-        "movimientos": f.movimientos.all(), "prestaciones": f.prestaciones.all(), "propios": analisis_propios(),
+        "movimientos": f.movimientos.all(), "prestaciones": prestaciones,
         "tipos": ("REAJUSTE", "DEBITO", "AJUSTE")})
 
 

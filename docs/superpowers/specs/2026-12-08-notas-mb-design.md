@@ -57,7 +57,7 @@ Quitar `por_quien_atendio`/`FilaAtendio`, la vista, la URL, el template y la pes
 
 ### 4. Propio / derivado
 
-- `RelacionTurner` gana `propio = BooleanField(default=False)`. En el admin se presenta como **«Análisis»** (verbose_name «análisis (costo)»), con `propio` en la lista y editable en la fila (`list_editable`), filtro por propio/derivado, búsqueda por código. Se puede crear una fila con solo código + propio (los demás campos ya son opcionales).
+- **«Propio» tiene vigencia** (decidido por el usuario después de la revisión: marcar un análisis como propio no debe cambiar los meses anteriores). Modelo `TipoAnalisis(relacion, propio, desde)` con historial, inline en el análisis de Configuración, que se presenta como **«Análisis»** con la columna «Propio hoy». Un renglón es propio si a su `fecha` la vigencia más reciente dice `propio=True` y no está marcado «se derivó». Sin filas: derivado. Los propios existentes migran a «propio desde 2000-01-01».
 - Sin fila, o con `propio=False`: derivado (comportamiento actual).
 - `Prestacion` gana `derivada = BooleanField(default=False)`: «se derivó» en este caso. Solo tiene efecto si el análisis es propio.
 - Al reemplazar una factura (`cargar_factura` con `reemplazar=True`, que borra y recrea las prestaciones) se conserva `derivada` de los renglones con el mismo `renglon` y `codigo`.

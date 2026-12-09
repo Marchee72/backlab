@@ -315,3 +315,13 @@ def test_confirmar_crea_la_version_y_es_idempotente(cliente, anterior):
 def test_confirmar_archivo_inexistente(cliente):
     r = cliente.post(reverse("precios:confirmar_turner"), {"archivo": 999999}, follow=True)
     assert r.status_code == 200 and NomencladorTurner.objects.count() == 1
+
+
+def test_propio_con_vigencia(db):
+    from precios.turner import es_propio, tipos_propio
+    from tests.conftest import marcar_propio
+    marcar_propio("0475", date(2026, 11, 1))
+    marcar_propio("0475", date(2027, 1, 1), propio=False)  # vuelve a derivarse
+    t = tipos_propio()
+    assert [es_propio(t, "0475", d) for d in (date(2026, 10, 31), date(2026, 11, 1), date(2027, 1, 1))] == [False, True, False]
+    assert es_propio(t, "0005", date(2026, 11, 1)) is False  # sin configurar: derivado

@@ -32,3 +32,13 @@ def subir(db):
 def subir_bytes(contenido: bytes, nombre: str = "x.TXT"):
     from core.models import ArchivoSubido
     return ArchivoSubido.objects.create(tipo="FACTURA", nombre=nombre, contenido=contenido)
+
+
+def marcar_propio(codigo, desde=None, propio=True):
+    """El análisis `codigo` lo hace el laboratorio (o deja de hacerlo, con propio=False) desde `desde`."""
+    from datetime import date
+
+    from precios.models import RelacionTurner, TipoAnalisis
+    r, _ = RelacionTurner.objects.get_or_create(codigo_factura=codigo)
+    TipoAnalisis.objects.create(relacion=r, propio=propio, desde=desde or date(2000, 1, 1))
+    return r

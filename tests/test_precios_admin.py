@@ -17,3 +17,12 @@ def test_version_con_muchas_practicas_se_edita(admin_client):
     assert r.status_code == 302
     v.refresh_from_db()
     assert v.nombre == "GRANDE2"
+
+
+def test_admin_analisis_con_propio_por_fecha(admin_client):
+    from django.urls import reverse
+    from tests.conftest import marcar_propio
+    r = marcar_propio("0475")
+    assert "Propio hoy" in admin_client.get(reverse("admin:precios_relacionturner_changelist")).content.decode()
+    html = admin_client.get(reverse("admin:precios_relacionturner_change", args=[r.pk])).content.decode()
+    assert "tipos-TOTAL_FORMS" in html and "costos-TOTAL_FORMS" in html

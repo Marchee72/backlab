@@ -50,7 +50,9 @@ def _pantalla(request, nombre, titulo, plantilla, ctx_fn, tabla_fn, filtros=()):
 
 def resumen(request):
     def ctx(d, h):
-        r = c.resumen(c.filas(d, h))
+        fs = c.filas(d, h)
+        r = c.resumen(fs)
+        posteriores = c.cobrado_posterior({f.factura_id for f in fs}, h)
         g_comp = None
         if r.facturado > 0:
             g_comp = {
@@ -70,7 +72,8 @@ def resumen(request):
                 "valores": [_num(r.cobrado), _num(r.saldo_pendiente)],
                 "colores": ["cobrado", "resalte"],
             }
-        return {"r": r, "g_comp": g_comp, "g_cob": g_cob}
+        return {"r": r, "g_comp": g_comp, "g_cob": g_cob, "posteriores": posteriores,
+                "total_posterior": sum((i for _, i in posteriores), Decimal(0))}
 
     def tabla(x):
         r = x["r"]

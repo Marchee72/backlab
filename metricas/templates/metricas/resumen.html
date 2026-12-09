@@ -22,6 +22,7 @@
     <span class="etiqueta">Cobrado</span>
     <span class="cifra-kpi cobrado">{{ r.cobrado|pesos }}</span>
     <p class="nota">Saldo {{ r.saldo_pendiente|pesos }} · {{ r.diferencias_pendientes }} dif.</p>
+    {% if posteriores %}<p class="nota">Incluye {{ total_posterior|pesos }} cobrados en meses posteriores ({% for fecha, importe in posteriores %}{% if fecha %}{{ fecha|date:"d/m/Y" }}{% else %}ajuste manual{% endif %}: {{ importe|pesos }}{% if not forloop.last %}; {% endif %}{% endfor %}).</p>{% endif %}
   </div>
 </div>
 

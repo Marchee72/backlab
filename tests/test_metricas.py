@@ -277,3 +277,34 @@ def test_pantalla_obra_social_con_ordenes(admin_client, os_prueba):
     assert "Órdenes" in html and "Pacientes" in html and "$ por orden" in html
     _, filas_x = _filas_xlsx(admin_client, "obra_social")
     assert filas_x[0][2:5] == ["Órdenes", "Pacientes", "$ por orden"]
+
+
+def _cobro(f, tipo, importe, fecha, recibo=True):
+    from cobranza.models import Movimiento, Recibo
+    r = Recibo.objects.get_or_create(fecha=fecha, profesional_codigo="P", defaults=dict(
+        numero=f"R{fecha:%m%d}", profesional_nombre="X", subtotal=0, total_retenciones=0, neto=0))[0] if recibo else None
+    return Movimiento.objects.create(factura=f, remito=f.numero, profesional_codigo="P", tipo=tipo, fecha=fecha,
+                                     importe=D(importe), recibo=r)
+
+
+def test_cobrado_posterior(os_prueba):
+    from metricas.calculos import cobrado_posterior
+    f = _fac(os_prueba, "P1", "101", ["101"])
+    _cobro(f, "PAGO", "95", date(2026, 11, 15)); _cobro(f, "REAJUSTE", "5", date(2027, 2, 10))
+    _cobro(f, "PAGO", "1", date(2026, 10, 20)); _cobro(f, "DEBITO", "3", date(2026, 12, 1))
+    assert cobrado_posterior({f.pk}, date(2026, 10, 31)) == [(date(2026, 11, 15), D("95")), (date(2027, 2, 10), D("5"))]
+
+
+def test_cobrado_posterior_ajuste_manual(os_prueba):
+    from metricas.calculos import cobrado_posterior
+    f = _fac(os_prueba, "P1", "100", ["100"])
+    _cobro(f, "AJUSTE", "7", date(2026, 12, 1), recibo=False)
+    _cobro(f, "PAGO", "93", date(2026, 11, 15))
+    assert cobrado_posterior({f.pk}, date(2026, 10, 31)) == [(date(2026, 11, 15), D("93")), (None, D("7"))]
+
+
+def test_resumen_muestra_cobrado_posterior(admin_client, os_prueba):
+    f = _fac(os_prueba, "P1", "100", ["100"])
+    _cobro(f, "PAGO", "95", date(2026, 11, 15)); _cobro(f, "AJUSTE", "5", date(2026, 12, 1), recibo=False)
+    html = admin_client.get(reverse("metricas:resumen"), {"mes": "2026-10"}).content.decode()
+    assert "Incluye $ 100,00 cobrados en meses posteriores" in html and "15/11/2026" in html and "ajuste manual" in html

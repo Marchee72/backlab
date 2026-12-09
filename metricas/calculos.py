@@ -11,7 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from cobranza.estados import COBRO, estado_de
-from cobranza.models import Factura, Prestacion
+from cobranza.models import Factura, Movimiento, Prestacion
 from control.models import Diferencia
 from core.utiles import mes as _mes
 from precios.models import ObraSocial
@@ -129,6 +129,16 @@ def resumen(fs) -> Resumen:
         _suma(e.cobrado for e in estados), _suma(e.saldo for e in estados if e.saldo > 0),
         Diferencia.objects.filter(factura_id__in=ids, estado="PENDIENTE").count(),
         any(f.aproximado for f in con), len(propios), _suma(f.facturado for f in propios))
+
+
+def cobrado_posterior(facturas_ids: set[int], hasta: date) -> list[tuple[date | None, Decimal]]:
+    """Cobros de esas facturas con fecha posterior a `hasta`, por fecha del recibo (None: ajuste manual sin recibo).
+    Ordenados por fecha, los manuales al final."""
+    por_recibo = defaultdict(Decimal)
+    for fecha, importe in Movimiento.objects.filter(
+            factura_id__in=facturas_ids, tipo__in=COBRO, fecha__gt=hasta).values_list("recibo__fecha", "importe"):
+        por_recibo[fecha] += importe
+    return sorted(por_recibo.items(), key=lambda x: (x[0] is None, x[0] or date.min))
 
 
 @dataclass

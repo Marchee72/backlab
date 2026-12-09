@@ -212,9 +212,9 @@ def test_alternar_derivada(admin_client, os_prueba):
     RelacionTurner.objects.create(codigo_factura="0101", propio=True)
     url = reverse("cobranza:alternar_derivada", args=[f.pk, 1])
     assert admin_client.get(url).status_code == 405
-    assert admin_client.post(url).status_code == 302
+    assert admin_client.post(url, {"derivada": "1"}).status_code == 302
     assert f.prestaciones.get(renglon=1).derivada is True
-    admin_client.post(url)
+    admin_client.post(url, {"derivada": "0"})
     assert f.prestaciones.get(renglon=1).derivada is False
 
 
@@ -225,3 +225,15 @@ def test_detalle_muestra_se_derivo_solo_en_propios(admin_client, os_prueba):
     html = admin_client.get(reverse("cobranza:factura", args=[f.pk])).content.decode()
     assert reverse("cobranza:alternar_derivada", args=[f.pk, 1]) in html
     assert reverse("cobranza:alternar_derivada", args=[f.pk, 2]) not in html
+
+
+def test_reenviar_se_derivo_no_lo_deshace(admin_client, os_prueba):
+    from precios.models import RelacionTurner
+    f = _con_renglones(os_prueba)
+    RelacionTurner.objects.create(codigo_factura="0101", propio=True)
+    url = reverse("cobranza:alternar_derivada", args=[f.pk, 1])
+    admin_client.post(url, {"derivada": "1"})
+    admin_client.post(url, {"derivada": "1"})  # atrás + reenviar, u otra pestaña
+    assert f.prestaciones.get(renglon=1).derivada is True
+    admin_client.post(url, {"derivada": "0"})
+    assert f.prestaciones.get(renglon=1).derivada is False

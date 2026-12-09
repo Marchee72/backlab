@@ -185,9 +185,10 @@ def factura(request, pk):
 
 @require_POST
 def alternar_derivada(request, pk, renglon):
-    """Marca o desmarca que un análisis propio de este renglón se derivó (falla de equipo, falta de reactivo)."""
+    """Marca (`derivada=1`) o desmarca que un análisis propio de este renglón se derivó (falla de equipo, falta de reactivo).
+    Fija el valor pedido, no lo invierte: reenviar el formulario no deshace la marca."""
     p = get_object_or_404(Prestacion, factura_id=pk, renglon=renglon)
-    p.derivada = not p.derivada
+    p.derivada = request.POST.get("derivada") == "1"
     p.save(update_fields=["derivada"])
     return redirect(reverse("cobranza:factura", args=[pk]) + "#renglones")
 

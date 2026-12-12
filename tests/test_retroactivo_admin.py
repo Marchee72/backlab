@@ -1,12 +1,15 @@
+import re
 from datetime import timedelta
 from decimal import Decimal
+from html import unescape
 from html.parser import HTMLParser
 
 import pytest
+from django.contrib.admin.models import LogEntry
 from django.urls import reverse
 from django.utils import timezone
 
-from precios.models import PracticaNBU, ValorUB, VersionNBU
+from precios.models import NomencladorTurner, PracticaNBU, ValorUB, VersionNBU
 
 HOY = timezone.localdate()
 PASADO = HOY - timedelta(days=40)
@@ -57,12 +60,31 @@ def campos(client, url):
     return p.datos
 
 
-def post(client, url, **cambios):
+def _datos(client, url, cambios):
     datos = campos(client, url)
     for nombre, valor in cambios.items():
         clave = nombre.replace("__", "-")  # valores_ub__0__valor -> valores_ub-0-valor
-        assert clave in datos or clave == "_retro" or clave.endswith("-DELETE"), clave  # sin typos en los nombres
+        assert clave in datos or clave.endswith("-DELETE"), clave  # sin typos en los nombres
         datos[clave] = valor
+    return datos
+
+
+def vistos(html):
+    """Los cambios que mostró el panel, tal como los manda el navegador al confirmar."""
+    return [unescape(v) for v in re.findall(r'name="_retro_visto" value="([^"]*)"', html)]
+
+
+def confirmado(client, url, eleccion, **cambios):
+    """Lo que manda el navegador al guardar `cambios` y confirmar el panel con `eleccion`."""
+    datos = _datos(client, url, cambios)
+    datos["_retro_visto"] = vistos(client.post(url, datos).content.decode())
+    datos["_retro"] = eleccion
+    return datos
+
+
+def post(client, url, **cambios):
+    eleccion = cambios.pop("_retro", None)
+    datos = confirmado(client, url, eleccion, **cambios) if eleccion else _datos(client, url, cambios)
     return client.post(url, datos)
 
 
@@ -86,6 +108,7 @@ def test_sin_confirmar_no_guarda_y_muestra_el_panel(admin_client, v):
     assert "Antes de guardar" in html and 'value="desde_hoy"' in html
     assert "$ 1.250,00 → $ 1.400,00" in html
     assert f"Vale desde hoy, {HOY:%d/%m/%Y}" in html
+    assert "los demás cambios" not in html
     assert "errornote" not in html  # es una pregunta, no un error
     assert 'class="submit-row"' in pie_guardado(html)
     assert ValorUB.objects.get(pk=v.pk).valor == Decimal("1250")
@@ -213,3 +236,82 @@ def test_desde_hoy_con_una_fila_de_hoy_en_el_mismo_guardado(admin_client, v):
     assert r.status_code == 200
     assert "Ya hay una fila desde hoy" in r.content.decode()
     assert list(ValorUB.objects.filter(obra_social=v.obra_social).values_list("valor", flat=True)) == [Decimal("1250")]
+
+
+def test_desde_hoy_dos_veces_no_pisa_lo_viejo(admin_client, v):
+    """Doble clic en «Confirmar» o atrás y reenviar: el segundo envío ya no es «desde hoy», vuelve a preguntar."""
+    datos = confirmado(admin_client, url_valor(v), "desde_hoy", valor="1400")
+    assert admin_client.post(url_valor(v), datos).status_code == 302
+    r = admin_client.post(url_valor(v), datos)
+    assert r.status_code == 200 and "Antes de guardar" in r.content.decode()
+    assert ValorUB.objects.get(pk=v.pk).valor == Decimal("1250")
+
+
+def test_desde_hoy_dos_veces_desde_la_obra_social(admin_client, v):
+    datos = confirmado(admin_client, url_os(v.obra_social), "desde_hoy", valores_ub__0__valor="1400")
+    assert admin_client.post(url_os(v.obra_social), datos).status_code == 302
+    r = admin_client.post(url_os(v.obra_social), datos)
+    assert r.status_code == 200 and "Antes de guardar" in r.content.decode()
+    assert ValorUB.objects.get(pk=v.pk).valor == Decimal("1250")
+
+
+def test_cambiar_otra_fila_con_el_panel_abierto_vuelve_a_preguntar(admin_client, v):
+    os = v.obra_social
+    ValorUB.objects.create(obra_social=os, valor=Decimal("1300"), desde=HOY - timedelta(days=5))
+    datos = confirmado(admin_client, url_os(os), "desde_hoy", valores_ub__0__valor="1350")
+    datos["valores_ub-1-valor"] = "1"  # la fila vieja, ya reemplazada: el panel no la mostró
+    r = admin_client.post(url_os(os), datos)
+    assert r.status_code == 200 and "Antes de guardar" in r.content.decode()
+    assert ValorUB.objects.get(pk=v.pk).valor == Decimal("1250")
+
+
+def test_un_error_comun_no_esconde_otro_cambio(admin_client, v):
+    """Review Focus 3: al corregir el error se vuelve a pedir la confirmación, sin guardar nada antes."""
+    os = v.obra_social
+    otra = VersionNBU.objects.create(nombre="OTRA")
+    datos = confirmado(admin_client, url_os(os), "corregir", nombre="", version_nbu=str(otra.pk),
+                       valores_ub__0__valor="1400")
+    datos["nombre"] = "Arreglado"
+    r = admin_client.post(url_os(os), datos)
+    assert r.status_code == 200 and "Esto cambia también los meses anteriores" in r.content.decode()
+    os.refresh_from_db()
+    assert os.version_nbu != otra and os.nombre == "Obra Social de Prueba"
+    assert ValorUB.objects.get(pk=v.pk).valor == Decimal("1250")
+
+
+def test_panel_mixto_avisa_que_lo_demas_es_correccion(admin_client, v):
+    otra = VersionNBU.objects.create(nombre="OTRA")
+    html = post(admin_client, url_os(v.obra_social), version_nbu=str(otra.pk),
+                valores_ub__0__valor="1400").content.decode()
+    assert 'value="desde_hoy"' in html
+    assert "Los meses anteriores siguen con el valor anterior (los demás cambios se guardan como corrección)." in html
+
+
+def test_desde_hoy_registra_la_fila_nueva(admin_client, v):
+    r = post(admin_client, url_valor(v), valor="1400", _retro="desde_hoy")
+    nuevo = ValorUB.objects.get(obra_social=v.obra_social, desde=HOY)
+    assert LogEntry.objects.get().object_id == str(nuevo.pk)
+    mensajes = [str(m) for m in r.wsgi_request._messages]
+    assert any(f"desde {HOY:%d/%m/%Y}" in m for m in mensajes), mensajes
+
+
+def test_borrar_una_fila_pasada_desde_su_pantalla_queda_como_correccion(admin_client, v):
+    r = admin_client.post(reverse("admin:precios_valorub_delete", args=[v.pk]), {"post": "yes"})
+    assert r.status_code == 302
+    assert ValorUB.history.get(id=v.pk, history_type="-").history_change_reason == "corrección"
+
+
+def test_nomenclador_turner_avisa_al_mover_la_fecha(admin_client, db):
+    n = NomencladorTurner.objects.create(fecha=PASADO)
+    url = reverse("admin:precios_nomencladorturner_change", args=[n.pk])
+    r = post(admin_client, url, fecha=f"{PASADO - timedelta(days=30):%Y-%m-%d}")
+    assert r.status_code == 200 and "meses anteriores" in r.content.decode()
+    n.refresh_from_db()
+    assert n.fecha == PASADO
+    html = admin_client.get(reverse("admin:precios_nomencladorturner_delete", args=[n.pk])).content.decode()
+    assert 'class="aviso"' in html
+
+
+def test_nomenclador_turner_nuevo_no_pregunta(admin_client, db):
+    r = admin_client.post(reverse("admin:precios_nomencladorturner_add"), {"fecha": f"{PASADO:%Y-%m-%d}"})
+    assert r.status_code == 302 and NomencladorTurner.objects.filter(fecha=PASADO).exists()

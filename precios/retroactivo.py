@@ -10,6 +10,7 @@ from .models import (
     CostoDerivacion,
     ExcepcionUB,
     ItemTurner,
+    NomencladorTurner,
     ObraSocial,
     PracticaNBU,
     RelacionTurner,
@@ -35,6 +36,7 @@ SIN_FECHA = {
     VersionNBU: ("base",),
     RelacionTurner: ("codigo_turner", "componentes"),
     ItemTurner: ("precio",),
+    NomencladorTurner: ("fecha",),  # turner.nomenclador_vigente elige por fecha
 }
 
 
@@ -42,6 +44,11 @@ SIN_FECHA = {
 class Cambio:
     texto: str
     permite_desde_hoy: bool
+
+    @property
+    def firma(self):
+        """Lo que el panel manda de vuelta por cada cambio que mostró: la elección vale solo para esos."""
+        return f"{self.permite_desde_hoy:d} {self.texto}"
 
 
 _MESES_ANTERIORES = Cambio("Esto cambia también los meses anteriores", False)

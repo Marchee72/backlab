@@ -1,9 +1,11 @@
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.urls import reverse
 from django.utils import timezone
 
+from cobranza.models import Movimiento
 from precios.models import CostoDerivacion, ValorUB, VersionNBU, VersionNBUObraSocial
 from tests.conftest import marcar_propio
 
@@ -88,3 +90,17 @@ def test_titulo_de_la_lista_es_el_plural(admin_client, db):
     html = lista(admin_client, "admin:precios_obrasocial_changelist")
     assert ">Obras sociales</h1>" in html
     assert "a modificar</h1>" not in html
+
+
+def test_valores_ub_con_formato_de_la_app(admin_client, os_prueba):
+    ValorUB.objects.create(obra_social=os_prueba, valor=Decimal("1234.5"), desde=date(2026, 11, 1))
+    html = lista(admin_client, "admin:precios_valorub_changelist")
+    assert "$ 1.234,50" in html and "01/11/2026" in html
+    assert "sortable column-valor" in html and "sortable column-desde" in html  # se siguen ordenando
+    assert re.search(r'column-valor">\s*<div class="text"><a [^>]*>Valor</a>', html)  # el título es el del campo
+
+
+def test_correcciones_con_formato_de_la_app(admin_client, db):
+    Movimiento.objects.create(remito="1", profesional_codigo="P", fecha=date(2026, 3, 5), importe=Decimal("98765.4"))
+    html = lista(admin_client, "admin:cobranza_movimiento_changelist")
+    assert "$ 98.765,40" in html and "05/03/2026" in html

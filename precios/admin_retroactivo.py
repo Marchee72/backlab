@@ -13,9 +13,14 @@ ELECCIONES = {"desde_hoy", "corregir"}
 
 
 def _pedir_confirmacion(request, cambios):
-    """Sin elección en el POST, deja los cambios para el panel y frena el guardado."""
-    if cambios and request.POST.get("_retro") not in ELECCIONES:
-        request.cambios_retro = [*getattr(request, "cambios_retro", []), *cambios]
+    """La elección vale solo para los cambios que mostró el panel: con otro (doble envío, algo editado después,
+    un cambio que tapaba un error común) o sin elección, deja los cambios para el panel y frena el guardado."""
+    if not cambios:
+        return
+    # todos al panel, aunque estos ya estén vistos: si otra parte del formulario frena, se muestran juntos
+    request.cambios_retro = [*getattr(request, "cambios_retro", []), *cambios]
+    vistos = set(request.POST.getlist("_retro_visto"))
+    if request.POST.get("_retro") not in ELECCIONES or not {c.firma for c in cambios} <= vistos:
         raise ValidationError("Pide confirmación abajo.", code="retroactivo")
 
 
@@ -30,6 +35,7 @@ def _contexto_retro(request, context):
     if cambios:
         context["cambios_retro"] = cambios
         context["permite_desde_hoy"] = any(c.permite_desde_hoy for c in cambios)
+        context["todos_desde_hoy"] = all(c.permite_desde_hoy for c in cambios)
         context["hoy"] = timezone.localdate()
         # una confirmación pendiente no es «corrija los errores»
         errores = context.get("errors")
@@ -113,18 +119,32 @@ class ConfirmaRetroactivoMixin:
         context["aviso_retro"] = aviso_borrar(context["object"], timezone.localdate())
         return super().render_delete_form(request, context)
 
+    def delete_model(self, request, obj):
+        if aviso_borrar(obj, timezone.localdate()):
+            obj._change_reason = "corrección"
+        super().delete_model(request, obj)
+
     def _desde_hoy(self, request, obj, cambio):
-        """Guarda «desde hoy» si corresponde; si no, marca la corrección y deja el guardado común."""
+        """Guarda «desde hoy» si corresponde y devuelve la fila de hoy; si no, marca la corrección (None: guardado común)."""
         if cambio and cambio.permite_desde_hoy and request.POST.get("_retro") == "desde_hoy":
-            update_change_reason(guardar_desde_hoy(obj, timezone.localdate()), "desde hoy")
-            return True
+            nuevo = guardar_desde_hoy(obj, timezone.localdate())
+            update_change_reason(nuevo, "desde hoy")
+            return nuevo
         if cambio:
             obj._change_reason = "corrección"
-        return False
+        return None
 
     def save_model(self, request, obj, form, change):
-        if not self._desde_hoy(request, obj, getattr(form, "_cambio", None)):
+        request.guardado_desde_hoy = self._desde_hoy(request, obj, getattr(form, "_cambio", None))
+        if not request.guardado_desde_hoy:
             super().save_model(request, obj, form, change)  # SimpleHistoryAdmin anota el usuario
+
+    # «desde hoy» no tocó la fila abierta: el registro y el aviso nombran la de hoy
+    def log_change(self, request, obj, message):
+        return super().log_change(request, getattr(request, "guardado_desde_hoy", None) or obj, message)
+
+    def response_change(self, request, obj):
+        return super().response_change(request, getattr(request, "guardado_desde_hoy", None) or obj)
 
     def save_formset(self, request, form, formset, change):
         cambios = {id(f.instance): getattr(f, "_cambio", None) for f in formset.forms}

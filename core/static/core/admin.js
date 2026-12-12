@@ -61,13 +61,13 @@ document.addEventListener("click", (e) => {
   u.searchParams.set("_popup", "1");
   abrirCajon(u.href, "nuevo");
 });
-// clic en una fila de la lista: abre el registro en el cajón para editarlo
+// clic en una fila de la lista: abre el registro en el cajón para editarlo; otro enlace de la fila navega como siempre
 document.addEventListener("click", (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || window.frameElement) return;
   if (e.target.closest("input, select, button, label")) return;
-  const fila = e.target.closest("#result_list tbody tr");
-  const enlace = fila && (e.target.closest("a[href]") || fila.querySelector("th a[href], td a[href]"));
-  if (!enlace) return;
+  const enlace = e.target.closest("#result_list tbody tr")?.querySelector("th a[href]");
+  const otro = e.target.closest("a[href]");
+  if (!enlace || (otro && otro !== enlace)) return;
   const u = new URL(enlace.href, location.href);
   if (u.origin !== location.origin) return;
   e.preventDefault();
@@ -90,7 +90,13 @@ document.addEventListener("change", (e) => {
 });
 
 // «Volver» del panel «Antes de guardar»: lo saca (y con él la elección) y devuelve el pie normal para seguir editando
+const volver = (panel) => panel.replaceWith(panel.querySelector("template").content);
 document.addEventListener("click", (e) => {
   const panel = e.target.closest("[data-volver]")?.closest(".retro");
-  if (panel) panel.replaceWith(panel.querySelector("template").content);
+  if (panel) volver(panel);
+});
+// editar algo con el panel abierto cambia lo que hay que confirmar: igual que «Volver», al guardar se pregunta de nuevo
+document.addEventListener("input", (e) => {
+  const panel = !e.target.closest(".retro") && document.querySelector(".retro");
+  if (panel) volver(panel);
 });

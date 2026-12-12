@@ -2,8 +2,9 @@
 <div class="retro" role="alert">
   <h2>Antes de guardar</h2>
   <ul>{% for cambio in cambios_retro %}<li>{{ cambio.texto }}</li>{% endfor %}</ul>
+  {% for cambio in cambios_retro %}<input type="hidden" name="_retro_visto" value="{{ cambio.firma }}">{% endfor %}
   {% if permite_desde_hoy %}
-  <label><input type="radio" name="_retro" value="desde_hoy" checked> Vale desde hoy, {{ hoy|date:"d/m/Y" }}. Los meses anteriores siguen con el valor anterior.</label>
+  <label><input type="radio" name="_retro" value="desde_hoy" checked> Vale desde hoy, {{ hoy|date:"d/m/Y" }}. Los meses anteriores siguen con el valor anterior{% if not todos_desde_hoy %} (los demás cambios se guardan como corrección){% endif %}.</label>
   <label><input type="radio" name="_retro" value="corregir"> Corregir un error de carga. Cambia también los meses anteriores.</label>
   {% else %}<p>Se guarda como corrección: cambia también los meses anteriores.</p>
   <input type="hidden" name="_retro" value="corregir">{% endif %}

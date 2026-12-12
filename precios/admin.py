@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
 
+from core.admin import FormatoListaMixin
 from core.templatetags.formatos import pesos
 
 from .admin_retroactivo import ConfirmaRetroactivoMixin, InlineRetroactivo
@@ -93,14 +94,16 @@ class ObraSocialAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
 
 
 @admin.register(ValorUB)
-class ValorUBAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
+class ValorUBAdmin(FormatoListaMixin, ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
+    columnas_pesos = ('valor',)
     fields = ('obra_social', 'valor', 'desde')
     list_display = ('obra_social', 'valor', 'desde')
     list_filter = ('obra_social',)
 
 
 @admin.register(ExcepcionUB)
-class ExcepcionUBAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
+class ExcepcionUBAdmin(FormatoListaMixin, ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
+    columnas_pesos = ('precio_fijo',)
     fieldsets = [(None, {'fields': ('obra_social', 'codigo_nbu', 'desde', 'ub', 'precio_fijo', 'nota'),
                          'description': 'Completá U.B. o precio fijo, uno de los dos.'})]
     list_display = ('obra_social', 'codigo_nbu', 'ub', 'precio_fijo', 'desde')
@@ -157,12 +160,13 @@ class RelacionTurnerAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
 
 
 @admin.register(NomencladorTurner)
-class NomencladorTurnerAdmin(admin.ModelAdmin):
+class NomencladorTurnerAdmin(FormatoListaMixin, ConfirmaRetroactivoMixin, admin.ModelAdmin):
     list_display = ('fecha', 'archivo')
 
 
 @admin.register(ItemTurner)
-class ItemTurnerAdmin(ConfirmaRetroactivoMixin, admin.ModelAdmin):
+class ItemTurnerAdmin(FormatoListaMixin, ConfirmaRetroactivoMixin, admin.ModelAdmin):
+    columnas_pesos = ('precio',)
     fieldsets = [(None, {'fields': ('nomenclador', 'codigo', 'analisis', 'precio', 'nbu')}),
                  ('Detalle técnico', {'fields': ('metodo', 'proceso', 'material', 'condicion', 'demora', 'orden')})]
     list_display = ('codigo', 'analisis', 'precio', 'nbu', 'nomenclador')

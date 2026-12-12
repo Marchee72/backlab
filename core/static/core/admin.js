@@ -63,3 +63,9 @@ document.addEventListener("click", (e) => {
 });
 const agregarDeDjango = window.dismissAddRelatedObjectPopup;
 window.dismissAddRelatedObjectPopup = (win, ...resto) => (win.name === "nuevo" ? location.reload() : agregarDeDjango(win, ...resto));
+
+// pastilla de filtros en las listas: cada desplegable navega al cambiar
+document.addEventListener("change", (e) => {
+  const sel = e.target.closest("select[data-ir]");
+  if (sel && sel.value) location.href = sel.value;
+});

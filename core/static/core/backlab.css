@@ -150,22 +150,22 @@ tr.urgente td { background: var(--resalte-suave); }
 tr.vencida td { background: color-mix(in srgb, var(--vencido) 9%, #fff); }
 /* norma de filtros (DESIGN.md): una sola pastilla dividida; con <form data-auto> cada cambio filtra solo */
 .pastilla-filtros { display: inline-flex; align-items: stretch; max-width: 100%; overflow: hidden; background: #fff; border: 1px solid var(--campo-borde); border-radius: 99px; }
-.filtros .pastilla-filtros :is(fieldset, .seg-grupo) { display: contents; }
-.filtros .pastilla-filtros .seg { border: 0; border-radius: 0; font-family: inherit; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; min-height: 38px; padding: 0 16px; background: #fff; color: var(--tinta); font-size: 13px; font-weight: 700; white-space: nowrap; text-decoration: none; cursor: pointer; user-select: none; box-shadow: -1px 0 0 var(--campo-borde); }
-.filtros .pastilla-filtros .seg:hover { background: var(--resalte-suave); color: var(--accion); }
-.filtros .pastilla-filtros .seg:has(input:checked) { background: var(--boton); color: #fff; box-shadow: -1px 0 0 #fff; }
+:is(.filtros, #toolbar) .pastilla-filtros :is(fieldset, .seg-grupo) { display: contents; }
+:is(.filtros, #toolbar) .pastilla-filtros .seg { border: 0; border-radius: 0; font-family: inherit; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; min-height: 38px; padding: 0 16px; background: #fff; color: var(--tinta); font-size: 13px; font-weight: 700; white-space: nowrap; text-decoration: none; cursor: pointer; user-select: none; box-shadow: -1px 0 0 var(--campo-borde); }
+:is(.filtros, #toolbar) .pastilla-filtros .seg:hover { background: var(--resalte-suave); color: var(--accion); }
+:is(.filtros, #toolbar) .pastilla-filtros .seg:has(input:checked) { background: var(--boton); color: #fff; box-shadow: -1px 0 0 #fff; }
 .pastilla-filtros legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pastilla-filtros input:is([type="checkbox"], [type="radio"]) { position: absolute; opacity: 0; pointer-events: none; }
 .pastilla-filtros .seg:focus-within, .pastilla-filtros .seg:focus-visible { outline: 2px solid var(--tinta); outline-offset: -4px; }
-.filtros .pastilla-filtros .seg-campo { color: var(--tinta-suave); font-weight: 600; cursor: default; }
-.filtros .pastilla-filtros .seg-campo :is(select, input) { width: auto; max-width: 150px; min-height: 0; border: 0; background-color: transparent; padding: 4px 2px; font: inherit; font-weight: 700; color: var(--tinta); text-overflow: ellipsis; cursor: pointer; }
-.filtros .pastilla-filtros :is(.seg-campo.activo, .seg-limpiar) { background: var(--resalte-suave); color: var(--accion); }
-.filtros .pastilla-filtros .seg-campo.activo :is(select, input) { color: var(--accion); }
+:is(.filtros, #toolbar) .pastilla-filtros .seg-campo { color: var(--tinta-suave); font-weight: 600; cursor: default; }
+:is(.filtros, #toolbar) .pastilla-filtros .seg-campo :is(select, input) { width: auto; max-width: 150px; min-height: 0; border: 0; background-color: transparent; padding: 4px 2px; font: inherit; font-weight: 700; color: var(--tinta); text-overflow: ellipsis; cursor: pointer; }
+:is(.filtros, #toolbar) .pastilla-filtros :is(.seg-campo.activo, .seg-limpiar) { background: var(--resalte-suave); color: var(--accion); }
+:is(.filtros, #toolbar) .pastilla-filtros .seg-campo.activo :is(select, input) { color: var(--accion); }
 @media (max-width: 1280px) { .pastilla-filtros { flex-wrap: wrap; border-radius: 14px; } }
 @media (max-width: 600px) {
   .pastilla-filtros { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .filtros .pastilla-filtros :is(.seg-campo, .seg-limpiar) { grid-column: 1 / -1; justify-content: space-between; box-shadow: 0 -1px 0 var(--campo-borde); }
-  .filtros .pastilla-filtros .seg-campo :is(select, input) { width: auto; max-width: 65%; }
+  :is(.filtros, #toolbar) .pastilla-filtros :is(.seg-campo, .seg-limpiar) { grid-column: 1 / -1; justify-content: space-between; box-shadow: 0 -1px 0 var(--campo-borde); }
+  :is(.filtros, #toolbar) .pastilla-filtros .seg-campo :is(select, input) { width: auto; max-width: 65%; }
 }
 /* Diferencias: barra desde el centro; llena en la mayor diferencia mostrada; escala de raíz para que un monto aislado no aplaste al resto */
 .tabla-diferencias td { vertical-align: middle; }

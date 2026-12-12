@@ -1,0 +1,1 @@
+<label class="seg seg-campo{% if choices and not choices.0.selected %} activo{% endif %}">{{ title|capfirst }} <select data-ir>{% for c in choices %}<option value="{{ c.query_string|iriencode }}"{% if c.selected %} selected{% endif %}>{{ c.display }}</option>{% endfor %}</select></label>

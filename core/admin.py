@@ -52,6 +52,7 @@ class ConfiguracionLaboratorioAdmin(admin.ModelAdmin):
 # fechas con el selector del navegador, como en el resto de la app (core se registra antes que las demás)
 FORMFIELD_FOR_DBFIELD_DEFAULTS[models.DateField] = {"widget": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
-# el menú de la app ya está arriba: sin la segunda barra lateral del admin
+# el menú de la app ya está arriba: sin la segunda barra lateral ni acciones masivas del admin
 admin.site.enable_nav_sidebar = False
+admin.site.disable_action("delete_selected")
 admin.site.index_title = "Configuración"

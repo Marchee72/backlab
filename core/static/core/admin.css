@@ -34,7 +34,7 @@ div.breadcrumbs a { color: var(--accion); font-weight: 600; }
 /* cajas y tablas */
 .module { background: #fff; border: 1px solid var(--regla); border-radius: 14px; margin-bottom: 16px; overflow: hidden; }
 fieldset.module { padding: 4px 0 8px; min-width: 0; }
-.module#changelist { background: none; border: 0; overflow: visible; }
+.module#changelist { background: none; border: 0; overflow: visible; min-height: 0; }
 /* formularios: como los de la app (.campos): etiqueta arriba, dos columnas, campos a todo el ancho */
 .change-form #content-main form > div, .change-password #content-main form > div { max-width: 880px; }
 body fieldset.module.aligned { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px 14px; align-items: start; padding: 18px 20px 20px; }
@@ -147,18 +147,15 @@ body select { height: auto; padding: 8px 34px 8px 12px; min-height: 38px; border
 #changelist table tbody tr:hover td, #changelist table tbody tr:hover th { background: color-mix(in srgb, var(--resalte) 6%, #fff); }
 #result_list tbody th a { font-weight: 700; }
 
-/* buscar, acciones y filtros */
-#changelist-form .actions, #changelist #toolbar, .paginator { background: none; border: 0; }
-#changelist #toolbar { padding: 12px 16px; margin-bottom: 12px; background: var(--tibio); border: 1px solid var(--tibio-borde); border-radius: 14px; box-shadow: none; }
-body #changelist #toolbar form input#searchbar { height: auto; border-radius: 99px; padding: 7px 16px; margin: 0 8px 0 0; font-size: 14px; flex: 0 1 320px; width: 320px; min-width: 0; border-color: var(--campo-borde); }
-#changelist-filter { background: #fff; border: 1px solid var(--regla); border-radius: 14px; margin-left: 16px; overflow: hidden; }
-#changelist-filter h2 { font-size: 15px; background: var(--tibio); color: var(--titulo); border-bottom: 1px solid var(--tibio-borde); padding: 11px 15px; }
-#changelist-filter details > summary { display: block; background: none; color: var(--tinta); border-radius: 0; padding: 6px 15px; font-size: 13px; font-weight: 700; margin: 0; }
-#changelist-filter li { padding: 2px 12px; }
-#changelist-filter li a { border-radius: 99px; padding: 3px 10px; display: inline-block; font-size: 13px; }
-#changelist-filter li a:hover { background: var(--resalte-suave); color: var(--accion); }
-#changelist-filter li.selected { border-left: 0; padding-left: 12px; }
-#changelist-filter li.selected a { background: var(--boton); color: #fff; border-radius: 99px; padding: 3px 11px; display: inline-block; font-weight: 700; }
+/* buscar y filtros: misma barra tibio que .filtros, al ras de la tabla */
+#changelist-form .actions, .paginator { background: none; border: 0; }
+#changelist #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 11px 16px; margin: 0 0 14px; background: var(--tibio); border: 1px solid var(--tibio-borde); border-radius: 14px; box-shadow: none; }
+#changelist #toolbar:has(~ #changelist-form .results) { margin-bottom: 0; padding-block: 12px 14px; border-radius: 14px 14px 0 0; }
+#changelist #toolbar ~ #changelist-form .results { border-top: 0; border-radius: 0 0 14px 14px; }
+#changelist #toolbar #changelist-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+body #changelist #toolbar form input#searchbar { height: auto; border-radius: 99px; padding: 7px 16px; margin: 0; font-size: 14px; flex: 1 1 220px; width: min(300px, 100%); max-width: 100%; min-width: 0; border-color: var(--campo-borde); }
+#changelist-search .help { flex-basis: 100%; margin: 0; }
+#changelist-form > p.nota { margin: 12px 2px; }
 .paginator { padding: 10px 4px; font-size: 13px; color: var(--tinta-suave); }
 .paginator a:link, .paginator a:visited { border-radius: 99px; padding: 4px 10px; background: #fff; border: 1px solid var(--regla); color: var(--tinta); font-weight: 600; }
 .paginator a:hover { background: var(--resalte-suave); border-color: var(--boton); color: var(--accion); }
@@ -166,8 +163,6 @@ body #changelist #toolbar form input#searchbar { height: auto; border-radius: 99
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .actions label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-#changelist-filter h2, #changelist-filter h3 { text-transform: none; }
-#changelist-filter-extra-actions { background: none; border-bottom: 1px solid var(--linea); padding: 8px 15px; }
 
 /* botones: las mismas pills de la app */
 body #changelist-form .actions button, body input[type=submit], body input[type=button], body .button, body .submit-row input, body #changelist #toolbar form input[type=submit], body .actions .button, body #changelist .actions button {
@@ -209,6 +204,6 @@ ul.messagelist li.error { background-color: color-mix(in srgb, var(--vencido) 8%
   div.breadcrumbs { padding: 12px 14px 0; }
   .atras { padding: 12px 14px 0; }
   ul.messagelist li { margin-inline: 14px; }
-  #changelist-filter { margin-left: 0; }
+  #changelist #toolbar #changelist-search { flex: 1 1 100%; }
   body .submit-row a.deletelink { margin-left: 0; text-align: center; }
 }

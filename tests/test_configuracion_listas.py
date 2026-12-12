@@ -44,3 +44,41 @@ def test_analisis_propio_hoy_y_costo_manual(admin_client, db):
 def test_correcciones_filtran_por_fecha_sin_navegacion_por_fecha(admin_client, db):
     html = lista(admin_client, "admin:cobranza_movimiento_changelist")
     assert "fecha__gte" in html and 'class="xfull"' not in html  # sin date_hierarchy
+
+
+def test_filtros_en_pastilla_sin_columna_lateral(admin_client, db):
+    html = lista(admin_client, "admin:precios_obrasocial_changelist")
+    assert 'class="pastilla-filtros"' in html and 'id="changelist-filter"' not in html
+    assert "seg-limpiar" not in html and "data-ir" in html
+
+
+def test_limpiar_solo_con_un_filtro_activo_y_conserva_la_busqueda(admin_client, db):
+    html = lista(admin_client, "admin:precios_obrasocial_changelist", activa__exact="1", q="PART")
+    assert "seg-limpiar" in html and "seg seg-campo activo" in html
+    assert "q=PART" in html  # las opciones de los demás filtros llevan la búsqueda
+    assert 'class="seg seg-limpiar" href="?q=PART"' in html
+
+
+def test_barra_solo_cuando_hay_busqueda_o_filtros(admin_client, db):
+    sin_barra = lista(admin_client, "admin:precios_versionnbu_changelist")
+    assert 'id="toolbar"' not in sin_barra
+    solo_filtros = lista(admin_client, "admin:precios_valorub_changelist")
+    assert 'id="toolbar"' in solo_filtros and 'class="pastilla-filtros"' in solo_filtros
+    assert 'id="changelist-search"' not in solo_filtros
+    solo_busqueda = lista(admin_client, "admin:auth_group_changelist")
+    assert 'id="toolbar"' in solo_busqueda and 'id="changelist-search"' in solo_busqueda
+    assert 'class="pastilla-filtros"' not in solo_busqueda
+
+
+def test_sin_acciones_masivas(admin_client, db):
+    html = lista(admin_client, "admin:precios_valorub_changelist")
+    assert 'name="action"' not in html and "action-checkbox" not in html
+
+
+def test_vacios(admin_client, db):
+    vacio = lista(admin_client, "admin:pacientes_derivacion_changelist")
+    assert "Todavía no hay nada cargado." in vacio
+    html = lista(admin_client, "admin:precios_obrasocial_changelist", q="zzzz-no-existe")
+    assert "No hay resultados con estos filtros." in html
+    assert 'href="?"' in html
+

@@ -13,6 +13,7 @@
     <ul>
       {% for m in app.models %}
       <li>{% if m.admin_url %}<a class="ajuste" href="{{ m.admin_url }}">{{ m.name }}</a>{% else %}<span class="ajuste">{{ m.name }}</span>{% endif %}
+        {% if m.admin_url %}<a class="accion ver" href="{{ m.admin_url }}" aria-label="Ver lo cargado en {{ m.name }}">Ver</a>{% endif %}
         {% if m.add_url %}<a class="accion" href="{{ m.add_url }}" aria-label="Agregar en {{ m.name }}">Agregar</a>{% endif %}</li>
       {% endfor %}
     </ul>

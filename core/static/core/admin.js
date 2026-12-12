@@ -54,7 +54,7 @@ window.open = (url, nombre, rasgos) => {
 
 // «Agregar» del índice y de las listas: mismo cajón; al guardar se recarga la pantalla.
 document.addEventListener("click", (e) => {
-  const a = e.target.closest(".ajustes a.accion, .object-tools a.addlink");
+  const a = e.target.closest(".ajustes a.accion:not(.ver), .object-tools a.addlink"); // «Ver» abre la lista en la pantalla
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || window.frameElement) return;
   e.preventDefault();
   const u = new URL(a.href);

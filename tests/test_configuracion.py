@@ -27,6 +27,7 @@ def test_indice_con_el_encabezado_y_los_estilos_de_la_app(admin_client, db):
     for modelo in admin.site._registry:
         ruta = f"admin:{modelo._meta.app_label}_{modelo._meta.model_name}_changelist"
         assert f'href="{reverse(ruta)}"' in html, ruta
+        assert f'<a class="accion ver" href="{reverse(ruta)}"' in html, ruta  # «Ver» visible junto a «Agregar»
 
 
 def test_pantallas_internas_no_marcan_otra_seccion(admin_client, db):

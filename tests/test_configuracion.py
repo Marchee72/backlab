@@ -25,9 +25,25 @@ def test_indice_con_el_encabezado_y_los_estilos_de_la_app(admin_client, db):
     assert '<h1 class="titulo-grande">Configuración</h1>' in html
     assert reverse("admin:password_change") in html
     for modelo in admin.site._registry:
+        if modelo._meta.model_name == "configuracionlaboratorio":
+            continue  # su fila no lleva «Ver»: se edita en el cajón
         ruta = f"admin:{modelo._meta.app_label}_{modelo._meta.model_name}_changelist"
         assert f'href="{reverse(ruta)}"' in html, ruta
         assert f'<a class="accion ver" href="{reverse(ruta)}"' in html, ruta  # «Ver» visible junto a «Agregar»
+
+
+def test_portada_agrupa_correcciones(admin_client, db):
+    html = ver(admin_client, reverse("admin:index"))
+    assert html.count(">Correcciones</h2>") == 1
+    for ruta in ("cobranza_movimiento", "pacientes_presentacion", "pacientes_pacientepresentado", "pacientes_derivacion"):
+        assert reverse(f"admin:{ruta}_changelist") in html.split(">Correcciones</h2>")[1]
+
+
+def test_configuracion_del_laboratorio_abre_su_cajon(admin_client, db):
+    from core.models import ConfiguracionLaboratorio
+    ConfiguracionLaboratorio.objects.get_or_create(pk=1)
+    html = ver(admin_client, reverse("admin:index"))
+    assert f'class="accion" href="{reverse("admin:core_configuracionlaboratorio_change", args=[1])}"' in html
 
 
 def test_pantallas_internas_no_marcan_otra_seccion(admin_client, db):

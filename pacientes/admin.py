@@ -8,9 +8,8 @@ from .models import Derivacion, PacientePresentado, Presentacion
 class PresentacionAdmin(admin.ModelAdmin):
     fields = ["fecha", "cerrada", "nota"]
     list_display = ["fecha", "nota", "cerrada"]
-    list_filter = ["cerrada"]
+    list_filter = ["fecha", "cerrada"]
     search_fields = ["nota"]
-    date_hierarchy = "fecha"
 
 
 @admin.register(PacientePresentado)
@@ -27,7 +26,6 @@ class PacientePresentadoAdmin(admin.ModelAdmin):
 class DerivacionAdmin(admin.ModelAdmin):
     fields = ["paciente", "laboratorio", "fecha", "analisis", "codigo_turner", "documento", "importe", "incluye_iva"]
     list_display = ["fecha", "laboratorio", "documento", "analisis", "codigo_turner", "importe", "incluye_iva"]
-    list_filter = ["laboratorio"]
+    list_filter = ["fecha", "laboratorio"]
     search_fields = ["documento", "analisis", "codigo_turner"]
     raw_id_fields = ["paciente"]
-    date_hierarchy = "fecha"

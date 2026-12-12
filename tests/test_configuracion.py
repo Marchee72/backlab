@@ -86,3 +86,10 @@ def test_los_cajones_cierran_con_clic_afuera_en_la_app_y_en_configuracion(admin_
 def test_el_cajon_de_edicion_permite_borrar(admin_client, os_prueba):
     html = ver(admin_client, reverse("admin:precios_obrasocial_change", args=[os_prueba.pk]) + "?_popup=1")
     assert reverse("admin:precios_obrasocial_delete", args=[os_prueba.pk]) + "?_popup=1" in html
+
+
+def test_el_popup_de_una_lista_filtrada_tambien_admite_marco(admin_client, db):
+    # con búsqueda o filtro, Django guarda en «?_changelist_filters=…» y _popup viaja solo en el formulario
+    url = reverse("admin:precios_versionnbu_add") + "?_changelist_filters=q%3D20"
+    r = admin_client.post(url, {"_popup": "1"})  # con errores: vuelve a mostrar el formulario
+    assert r.status_code == 200 and r["X-Frame-Options"] == "SAMEORIGIN"

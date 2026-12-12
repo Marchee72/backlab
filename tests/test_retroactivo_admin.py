@@ -152,6 +152,7 @@ def test_reemplazado_no_ofrece_desde_hoy(admin_client, v):
     assert "Antes de guardar" in html
     assert 'value="desde_hoy"' not in html
     assert '<input type="hidden" name="_retro" value="corregir">' in html
+    assert "cambia también los meses anteriores" in html  # sin radios, el aviso va escrito
 
 
 def test_error_comun_y_retroactivo_juntos(admin_client, v):

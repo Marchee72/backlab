@@ -5,7 +5,8 @@
   {% if permite_desde_hoy %}
   <label><input type="radio" name="_retro" value="desde_hoy" checked> Vale desde hoy, {{ hoy|date:"d/m/Y" }}. Los meses anteriores siguen con el valor anterior.</label>
   <label><input type="radio" name="_retro" value="corregir"> Corregir un error de carga. Cambia también los meses anteriores.</label>
-  {% else %}<input type="hidden" name="_retro" value="corregir">{% endif %}
+  {% else %}<p>Se guarda como corrección: cambia también los meses anteriores.</p>
+  <input type="hidden" name="_retro" value="corregir">{% endif %}
   <div class="pie">
     <button type="submit" class="boton" name="_save">Confirmar</button>
     <button type="button" class="boton linea" data-volver>Volver</button>

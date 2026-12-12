@@ -133,6 +133,7 @@ body.popup ul.errorlist.nonfield { margin: 0 0 14px; }
 .retro { display: grid; gap: 8px; margin: 0; padding: 14px 18px 20px; background: var(--tibio); border-top: 1px solid var(--tibio-borde); }
 #content .retro h2 { margin: 0; font-size: 15px; }
 .retro ul { margin: 0; padding-left: 18px; }
+.retro p { margin: 0; font-size: 13px; font-weight: 600; }
 .retro label { display: flex; align-items: baseline; gap: 8px; font-weight: 600; font-size: 13px; color: var(--tinta); }
 .retro .pie { margin: 6px 0 0; border-top: 0; padding-top: 0; }
 .retro .pie .boton.linea { margin-left: auto; }
@@ -163,7 +164,7 @@ body select { height: auto; padding: 8px 34px 8px 12px; min-height: 38px; border
 #changelist #toolbar:has(~ #changelist-form .results) { margin-bottom: 0; padding-block: 12px 14px; border-radius: 14px 14px 0 0; }
 #changelist #toolbar ~ #changelist-form .results { border-top: 0; border-radius: 0 0 14px 14px; }
 #changelist #toolbar #changelist-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
-body #changelist #toolbar form input#searchbar { height: auto; border-radius: 99px; padding: 7px 16px; margin: 0; font-size: 14px; flex: 1 1 220px; width: min(300px, 100%); max-width: 100%; min-width: 0; border-color: var(--campo-borde); }
+body #changelist #toolbar form input#searchbar { height: auto; border-radius: 99px; padding: 7px 16px; margin: 0; font-size: 14px; flex: 1 1 220px; width: 300px; max-width: 100%; min-width: 0; border-color: var(--campo-borde); }
 #changelist-search .help { flex-basis: 100%; margin: 0; }
 #changelist-form > p.nota { margin: 12px 2px; }
 .paginator { padding: 10px 4px; font-size: 13px; color: var(--tinta-suave); }

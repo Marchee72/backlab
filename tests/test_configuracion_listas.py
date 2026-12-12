@@ -82,3 +82,9 @@ def test_vacios(admin_client, db):
     assert "No hay resultados con estos filtros." in html
     assert 'href="?"' in html
 
+
+
+def test_titulo_de_la_lista_es_el_plural(admin_client, db):
+    html = lista(admin_client, "admin:precios_obrasocial_changelist")
+    assert ">Obras sociales</h1>" in html
+    assert "a modificar</h1>" not in html

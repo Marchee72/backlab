@@ -4,7 +4,8 @@ def popups_del_admin_enmarcables(get_response):
 
     def middleware(request):
         response = get_response(request)
-        if request.path.startswith("/admin/") and "_popup" in request.GET:
+        # en el POST también: desde una lista filtrada Django saca _popup de la URL de guardado
+        if request.path.startswith("/admin/") and ("_popup" in request.GET or "_popup" in request.POST):
             response["X-Frame-Options"] = "SAMEORIGIN"
         return response
 

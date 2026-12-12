@@ -88,3 +88,9 @@ document.addEventListener("change", (e) => {
   const sel = e.target.closest("select[data-ir]");
   if (sel && sel.value) location.href = sel.value;
 });
+
+// «Volver» del panel «Antes de guardar»: lo saca (y con él la elección) y devuelve el pie normal para seguir editando
+document.addEventListener("click", (e) => {
+  const panel = e.target.closest("[data-volver]")?.closest(".retro");
+  if (panel) panel.replaceWith(panel.querySelector("template").content);
+});

@@ -8,6 +8,8 @@ from simple_history.admin import SimpleHistoryAdmin
 
 from core.templatetags.formatos import pesos
 
+from .admin_retroactivo import ConfirmaRetroactivoMixin, InlineRetroactivo
+
 from .models import (
     CostoDerivacion, ExcepcionUB, ItemTurner, NomencladorTurner, ObraSocial, PracticaNBU, RelacionTurner, TipoAnalisis,
     ValorUB, VersionNBU, VersionNBUObraSocial)
@@ -19,7 +21,7 @@ def _vigente(modelo, fk, campo, hoy):
 
 
 @admin.register(VersionNBU)
-class VersionNBUAdmin(SimpleHistoryAdmin):
+class VersionNBUAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
     list_display = ('nombre', 'base')
     fields = ('nombre', 'base', 'ver_practicas')
     readonly_fields = ('ver_practicas',)
@@ -36,27 +38,27 @@ class VersionNBUAdmin(SimpleHistoryAdmin):
 
 
 @admin.register(PracticaNBU)
-class PracticaNBUAdmin(SimpleHistoryAdmin):
+class PracticaNBUAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
     fields = ('version', 'codigo', 'descripcion', 'ub')
     list_display = ('codigo', 'descripcion', 'ub', 'version')
     list_filter = ('version',)
     search_fields = ('codigo', 'descripcion')
 
 
-class VersionNBUObraSocialInline(admin.TabularInline):
+class VersionNBUObraSocialInline(InlineRetroactivo):
     model = VersionNBUObraSocial
     extra = 1
     ordering = ('-desde',)
 
 
-class ValorUBInline(admin.TabularInline):
+class ValorUBInline(InlineRetroactivo):
     model = ValorUB
     extra = 1
     ordering = ('-desde',)
 
 
 @admin.register(ObraSocial)
-class ObraSocialAdmin(SimpleHistoryAdmin):
+class ObraSocialAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
     inlines = [VersionNBUObraSocialInline, ValorUBInline]
     fields = ('nombre', 'codigo', 'grupo', 'version_nbu', 'regla_autorizacion', 'activa')
     list_display = ('codigo', 'nombre', 'grupo', 'nbu_hoy', 'ub_hoy', 'ub_desde', 'activa')
@@ -91,14 +93,14 @@ class ObraSocialAdmin(SimpleHistoryAdmin):
 
 
 @admin.register(ValorUB)
-class ValorUBAdmin(SimpleHistoryAdmin):
+class ValorUBAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
     fields = ('obra_social', 'valor', 'desde')
     list_display = ('obra_social', 'valor', 'desde')
     list_filter = ('obra_social',)
 
 
 @admin.register(ExcepcionUB)
-class ExcepcionUBAdmin(SimpleHistoryAdmin):
+class ExcepcionUBAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
     fieldsets = [(None, {'fields': ('obra_social', 'codigo_nbu', 'desde', 'ub', 'precio_fijo', 'nota'),
                          'description': 'Completá U.B. o precio fijo, uno de los dos.'})]
     list_display = ('obra_social', 'codigo_nbu', 'ub', 'precio_fijo', 'desde')
@@ -106,13 +108,13 @@ class ExcepcionUBAdmin(SimpleHistoryAdmin):
     search_fields = ('codigo_nbu',)
 
 
-class TipoAnalisisInline(admin.TabularInline):
+class TipoAnalisisInline(InlineRetroactivo):
     model = TipoAnalisis
     extra = 1
     ordering = ('-desde',)
 
 
-class CostoDerivacionInline(admin.TabularInline):
+class CostoDerivacionInline(InlineRetroactivo):
     model = CostoDerivacion
     extra = 1
     ordering = ('-desde',)
@@ -132,7 +134,7 @@ class PropioHoyFilter(admin.SimpleListFilter):
 
 
 @admin.register(RelacionTurner)
-class RelacionTurnerAdmin(SimpleHistoryAdmin):
+class RelacionTurnerAdmin(ConfirmaRetroactivoMixin, SimpleHistoryAdmin):
     fields = ('codigo_factura', 'codigo_turner', 'componentes', 'nota')
     list_display = ('codigo_factura', 'propio_hoy', 'codigo_turner', 'componentes', 'costo_manual_hoy', 'nota')
     list_filter = (PropioHoyFilter,)
@@ -160,7 +162,7 @@ class NomencladorTurnerAdmin(admin.ModelAdmin):
 
 
 @admin.register(ItemTurner)
-class ItemTurnerAdmin(admin.ModelAdmin):
+class ItemTurnerAdmin(ConfirmaRetroactivoMixin, admin.ModelAdmin):
     fieldsets = [(None, {'fields': ('nomenclador', 'codigo', 'analisis', 'precio', 'nbu')}),
                  ('Detalle técnico', {'fields': ('metodo', 'proceso', 'material', 'condicion', 'demora', 'orden')})]
     list_display = ('codigo', 'analisis', 'precio', 'nbu', 'nomenclador')

@@ -82,7 +82,8 @@ def cambio_de_form(form, hoy: date, borrar: bool = False) -> Cambio | None:
     obj = form.instance
     modelo = type(obj)
     if obj._state.adding:
-        if borrar or modelo not in FECHADOS:
+        # el renglón extra en blanco de un formset es válido y no trae `desde`
+        if borrar or modelo not in FECHADOS or obj.desde is None:
             return None
         return _desde_mes(obj.desde) if obj.desde < hoy else None
 

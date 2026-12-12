@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from django.forms import modelform_factory
+from django.forms import inlineformset_factory, modelform_factory
 
 from precios.models import (
     CostoDerivacion,
@@ -69,6 +69,15 @@ def test_alta_con_fecha_pasada_avisa(os_prueba):
     c = cambio_de_form(formulario(alta), HOY)
     assert not c.permite_desde_hoy
     assert c.texto == "Cambia los números desde 11/2026"
+
+
+def test_renglon_extra_en_blanco_no_pregunta(os_prueba):
+    formset = inlineformset_factory(ObraSocial, ValorUB, fields=("valor", "desde"), extra=1)
+    prefijo = formset.get_default_prefix()
+    datos = {f"{prefijo}-TOTAL_FORMS": "1", f"{prefijo}-INITIAL_FORMS": "0"}
+    (blanco,) = formset(data=datos, instance=os_prueba).forms
+    assert blanco.is_valid() and blanco.cleaned_data == {}
+    assert cambio_de_form(blanco, HOY) is None
 
 
 def test_fecha_hoy_o_futura_no_pregunta(os_prueba):

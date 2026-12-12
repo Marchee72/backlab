@@ -2,7 +2,7 @@
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
-from django.forms.models import BaseInlineFormSet
+from django.forms.models import BaseInlineFormSet, model_to_dict
 from django.forms.utils import ErrorList
 from django.utils import timezone
 from simple_history.utils import update_change_reason
@@ -24,7 +24,26 @@ def _es_retro(error):
     return all(getattr(e, "code", None) == "retroactivo" for e in datos)
 
 
+def _contexto_retro(request, context):
+    """El panel «Antes de guardar» y, sin la pregunta pendiente, los errores de verdad."""
+    cambios = getattr(request, "cambios_retro", [])
+    if cambios:
+        context["cambios_retro"] = cambios
+        context["permite_desde_hoy"] = any(c.permite_desde_hoy for c in cambios)
+        context["hoy"] = timezone.localdate()
+        # una confirmación pendiente no es «corrija los errores»
+        errores = context.get("errors")
+        context["errors"] = [e for e in (errores.data if errores else []) if not _es_retro(e)]
+
+
 class FormRetroactivo(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.is_bound and getattr(getattr(self, "_request", None), "revirtiendo", False):
+            # revertir desde Historial: la versión vieja se compara con lo que hay hoy, no consigo misma
+            actual = type(self.instance)._default_manager.get(pk=self.instance.pk)
+            self.initial = model_to_dict(actual, self._meta.fields, self._meta.exclude)
+
     def _post_clean(self):
         super()._post_clean()  # ya copió lo nuevo sobre la instancia
         request = getattr(self, "_request", None)
@@ -43,16 +62,21 @@ class FormsetRetroactivo(BaseInlineFormSet):
         request = getattr(self, "_request", None)
         if request is None:
             return
-        hoy, cambios = timezone.localdate(), []
+        hoy, cambios, fila_de_hoy = timezone.localdate(), [], False
         for form in self.forms:
             # full_clean ignora los errores de las filas a borrar, así que se revisan acá
             borrar = self.can_delete and self._should_delete_form(form)
             if not borrar and not (form.has_changed() and form.is_valid()):
                 continue
+            fila_de_hoy |= not borrar and form.cleaned_data.get("desde") == hoy
             form._cambio = cambio_de_form(form, hoy, borrar=borrar)
             if form._cambio:
                 cambios.append(form._cambio)
         _pedir_confirmacion(request, cambios)
+        # «desde hoy» crearía otra fila de hoy al lado de la que se está cargando
+        if fila_de_hoy and request.POST.get("_retro") == "desde_hoy" and any(c.permite_desde_hoy for c in cambios):
+            raise ValidationError(
+                "Ya hay una fila desde hoy en este guardado: poné el valor nuevo ahí o elegí «Corregir un error de carga».")
 
 
 class InlineRetroactivo(admin.TabularInline):
@@ -73,30 +97,34 @@ class ConfirmaRetroactivoMixin:
             yield formset, inline
 
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
-        cambios = getattr(request, "cambios_retro", [])
-        if cambios:
-            context["cambios_retro"] = cambios
-            context["permite_desde_hoy"] = any(c.permite_desde_hoy for c in cambios)
-            context["hoy"] = timezone.localdate()
-            # una confirmación pendiente no es «corrija los errores»
-            errores = context.get("errors")
-            context["errors"] = [e for e in (errores.data if errores else []) if not _es_retro(e)]
+        _contexto_retro(request, context)
         return super().render_change_form(request, context, add, change, form_url, obj)
+
+    # revertir desde Historial (simple_history) también es un cambio: misma pregunta
+    def history_form_view(self, request, *args, **kwargs):
+        request.revirtiendo = True
+        return super().history_form_view(request, *args, **kwargs)
+
+    def render_history_view(self, request, template, context, **kwargs):
+        _contexto_retro(request, context)
+        return super().render_history_view(request, template, context, **kwargs)
 
     def render_delete_form(self, request, context):
         context["aviso_retro"] = aviso_borrar(context["object"], timezone.localdate())
         return super().render_delete_form(request, context)
 
-    def _guardar(self, request, obj, cambio):
+    def _desde_hoy(self, request, obj, cambio):
+        """Guarda «desde hoy» si corresponde; si no, marca la corrección y deja el guardado común."""
         if cambio and cambio.permite_desde_hoy and request.POST.get("_retro") == "desde_hoy":
             update_change_reason(guardar_desde_hoy(obj, timezone.localdate()), "desde hoy")
-            return
+            return True
         if cambio:
             obj._change_reason = "corrección"
-        obj.save()
+        return False
 
     def save_model(self, request, obj, form, change):
-        self._guardar(request, obj, getattr(form, "_cambio", None))
+        if not self._desde_hoy(request, obj, getattr(form, "_cambio", None)):
+            super().save_model(request, obj, form, change)  # SimpleHistoryAdmin anota el usuario
 
     def save_formset(self, request, form, formset, change):
         cambios = {id(f.instance): getattr(f, "_cambio", None) for f in formset.forms}
@@ -106,5 +134,6 @@ class ConfirmaRetroactivoMixin:
                 obj._change_reason = "corrección"
             obj.delete()
         for obj in instancias:
-            self._guardar(request, obj, cambios.get(id(obj)))
+            if not self._desde_hoy(request, obj, cambios.get(id(obj))):
+                obj.save()
         formset.save_m2m()

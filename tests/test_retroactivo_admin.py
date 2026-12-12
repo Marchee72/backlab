@@ -45,6 +45,11 @@ class _Campos(HTMLParser):
             self.datos[self._area] += data
 
 
+def pie_guardado(html):
+    """El pie normal que «Volver» devuelve, guardado dentro del panel."""
+    return html.split("<template>")[1].split("</template>")[0]
+
+
 def campos(client, url):
     p = _Campos()
     p.feed(client.get(url).content.decode())
@@ -82,6 +87,7 @@ def test_sin_confirmar_no_guarda_y_muestra_el_panel(admin_client, v):
     assert "$ 1.250,00 → $ 1.400,00" in html
     assert f"Vale desde hoy, {HOY:%d/%m/%Y}" in html
     assert "errornote" not in html  # es una pregunta, no un error
+    assert 'class="submit-row"' in pie_guardado(html)
     assert ValorUB.objects.get(pk=v.pk).valor == Decimal("1250")
 
 
@@ -180,3 +186,29 @@ def test_borrar_con_fecha_futura_no_avisa(admin_client, os_prueba):
     v = ValorUB.objects.create(obra_social=os_prueba, valor=Decimal("1"), desde=HOY + timedelta(days=3))
     html = admin_client.get(reverse("admin:precios_valorub_delete", args=[v.pk])).content.decode()
     assert 'class="aviso"' not in html
+
+
+def test_revertir_desde_historial_pide_confirmacion(admin_client, v):
+    post(admin_client, url_valor(v), valor="1400", _retro="corregir")
+    viejo = v.history.order_by("history_date").first()  # la versión con 1250
+    url = reverse("admin:precios_valorub_simple_history", args=[v.pk, viejo.history_id])
+    r = post(admin_client, url)
+    assert r.status_code == 200
+    html = r.content.decode()
+    assert "Antes de guardar" in html and "$ 1.400,00 → $ 1.250,00" in html
+    assert "errornote" not in html
+    assert 'class="closelink"' in pie_guardado(html)  # el pie de simple_history, no el del formulario común
+    assert ValorUB.objects.get(pk=v.pk).valor == Decimal("1400")
+
+    assert post(admin_client, url, _retro="corregir").status_code == 302
+    assert ValorUB.objects.get(pk=v.pk).valor == Decimal("1250")
+
+
+def test_desde_hoy_con_una_fila_de_hoy_en_el_mismo_guardado(admin_client, v):
+    """Editar el vigente «desde hoy» y a la vez agregar una fila de hoy: no se pisa en silencio ni revienta."""
+    datos = dict(valores_ub__0__valor="1400", valores_ub__1__valor="1500",
+                 valores_ub__1__desde=f"{HOY:%d/%m/%Y}", _retro="desde_hoy")
+    r = post(admin_client, url_os(v.obra_social), **datos)
+    assert r.status_code == 200
+    assert "Ya hay una fila desde hoy" in r.content.decode()
+    assert list(ValorUB.objects.filter(obra_social=v.obra_social).values_list("valor", flat=True)) == [Decimal("1250")]

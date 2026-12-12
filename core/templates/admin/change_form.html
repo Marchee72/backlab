@@ -1,16 +1,2 @@
 {% extends "admin/change_form.html" %}
-{% block submit_buttons_bottom %}{% if cambios_retro %}
-<div class="retro" role="alert">
-  <h2>Antes de guardar</h2>
-  <ul>{% for cambio in cambios_retro %}<li>{{ cambio.texto }}</li>{% endfor %}</ul>
-  {% if permite_desde_hoy %}
-  <label><input type="radio" name="_retro" value="desde_hoy" checked> Vale desde hoy, {{ hoy|date:"d/m/Y" }}. Los meses anteriores siguen con el valor anterior.</label>
-  <label><input type="radio" name="_retro" value="corregir"> Corregir un error de carga. Cambia también los meses anteriores.</label>
-  {% else %}<input type="hidden" name="_retro" value="corregir">{% endif %}
-  <div class="pie">
-    <button type="submit" class="boton" name="_save">Confirmar</button>
-    <button type="button" class="boton linea" data-volver>Volver</button>
-  </div>
-  <template>{{ block.super }}</template>
-</div>
-{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block submit_buttons_bottom %}{% if cambios_retro %}{% include "admin/retro_panel.html" with pie=block.super %}{% else %}{{ block.super }}{% endif %}{% endblock %}

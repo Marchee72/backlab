@@ -61,8 +61,27 @@ document.addEventListener("click", (e) => {
   u.searchParams.set("_popup", "1");
   abrirCajon(u.href, "nuevo");
 });
-const agregarDeDjango = window.dismissAddRelatedObjectPopup;
-window.dismissAddRelatedObjectPopup = (win, ...resto) => (win.name === "nuevo" ? location.reload() : agregarDeDjango(win, ...resto));
+// clic en una fila de la lista: abre el registro en el cajón para editarlo
+document.addEventListener("click", (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || window.frameElement) return;
+  if (e.target.closest("input, select, button, label")) return;
+  const fila = e.target.closest("#result_list tbody tr");
+  const enlace = fila && (e.target.closest("a[href]") || fila.querySelector("th a[href], td a[href]"));
+  if (!enlace) return;
+  const u = new URL(enlace.href, location.href);
+  if (u.origin !== location.origin) return;
+  e.preventDefault();
+  u.searchParams.set("_popup", "1");
+  abrirCajon(u.href, "editar");
+});
+const cajonesLista = new Set(["nuevo", "editar"]);
+for (const nombre of ["dismissAddRelatedObjectPopup", "dismissChangeRelatedObjectPopup", "dismissDeleteRelatedObjectPopup"]) {
+  const original = window[nombre];
+  window[nombre] = (win, ...resto) => {
+    if (cajonesLista.has(win.name)) location.reload();
+    else if (original) original(win, ...resto);
+  };
+}
 
 // pastilla de filtros en las listas: cada desplegable navega al cambiar
 document.addEventListener("change", (e) => {

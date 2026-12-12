@@ -145,6 +145,7 @@ body select { height: auto; padding: 8px 34px 8px 12px; min-height: 38px; border
 #changelist table thead th, #change-history th { position: sticky; top: 0; z-index: 2; background: var(--gris); text-transform: none; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--regla); padding: 11px 10px; }
 #changelist table tbody tr:nth-child(odd), #changelist table tbody tr:nth-child(even) { background: #fff; }
 #changelist table tbody tr:hover td, #changelist table tbody tr:hover th { background: color-mix(in srgb, var(--resalte) 6%, #fff); }
+#result_list tbody tr { cursor: pointer; }
 #result_list tbody th a { font-weight: 700; }
 
 /* buscar y filtros: misma barra tibio que .filtros, al ras de la tabla */

@@ -65,3 +65,8 @@ def test_todos_los_formularios_del_cajon_abren(admin_client, db):
 def test_los_cajones_cierran_con_clic_afuera_en_la_app_y_en_configuracion(admin_client, db):
     for url in (reverse("admin:index"), reverse("pacientes:derivaciones")):
         assert "core/ventanas.js" in ver(admin_client, url), url
+
+
+def test_el_cajon_de_edicion_permite_borrar(admin_client, os_prueba):
+    html = ver(admin_client, reverse("admin:precios_obrasocial_change", args=[os_prueba.pk]) + "?_popup=1")
+    assert reverse("admin:precios_obrasocial_delete", args=[os_prueba.pk]) + "?_popup=1" in html

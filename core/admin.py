@@ -76,7 +76,8 @@ class ConfiguracionForm(forms.ModelForm):
 @admin.register(ConfiguracionLaboratorio)
 class ConfiguracionLaboratorioAdmin(admin.ModelAdmin):
     form = ConfiguracionForm
-    fields = ["nombre", "archivo_logo", "quitar_logo"]
+    fields = ["nombre", "gama", "archivo_logo", "quitar_logo"]
+    radio_fields = {"gama": admin.VERTICAL}
 
     def has_add_permission(self, request):
         return not ConfiguracionLaboratorio.objects.exists()

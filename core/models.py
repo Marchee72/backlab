@@ -8,6 +8,8 @@ class ConfiguracionLaboratorio(models.Model):
     nombre = models.CharField(max_length=120, default="Laboratorio")
     logo = models.BinaryField(null=True, blank=True, editable=False)
     logo_tipo = models.CharField(max_length=30, blank=True, default="")
+    GAMAS = [("naranja", "Naranja"), ("agua", "Verde agua"), ("celeste", "Celeste")]  # los colores, en backlab.css
+    gama = models.CharField("Colores de la app", max_length=10, choices=GAMAS, default="naranja")
 
     class Meta:
         verbose_name = "configuración del laboratorio"

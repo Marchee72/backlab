@@ -58,7 +58,7 @@
 </section>
 {% endif %}
 
-<aside class="cargar" aria-labelledby="cargar-titulo">
+<aside class="cargar fijo" aria-labelledby="cargar-titulo">
   <h2 id="cargar-titulo">Cargar</h2>
   {% with f=cargas.factura r=cargas.recibo %}
   <a class="carga-fila" href="{% url 'cobranza:subir' %}" data-abrir="subir-facturas">{% include "core/_icono_subir.html" %}<span><b>Facturas</b><small>{% if f %}última: {{ f.periodo|date:"F Y"|lower }}, recibida el {{ f.fecha_recepcion|date:"d/m" }}{% else %}todavía ninguna{% endif %}</small></span></a>

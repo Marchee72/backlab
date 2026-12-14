@@ -180,7 +180,7 @@ body #changelist-form .actions button, body input[type=submit], body input[type=
   font: 700 14px var(--fuente); height: auto; line-height: 1.45; padding: 8px 18px; border: 0; border-radius: 99px;
   background: var(--resalte-suave); color: var(--accion); text-transform: none; cursor: pointer;
 }
-input[type=submit]:hover, .button:hover, .submit-row input:hover { background: #FFDDD1; }
+input[type=submit]:hover, .button:hover, .submit-row input:hover { background: var(--tibio-hover); }
 body .submit-row input.default, body input[type=submit].default { background: var(--boton); color: #fff; text-transform: none; }
 body .submit-row input.default:hover, body input[type=submit].default:hover { background: var(--accion); }
 body .actions .button, body #changelist .actions button { padding-block: 6px; }

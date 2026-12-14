@@ -93,3 +93,12 @@ def test_el_popup_de_una_lista_filtrada_tambien_admite_marco(admin_client, db):
     url = reverse("admin:precios_versionnbu_add") + "?_changelist_filters=q%3D20"
     r = admin_client.post(url, {"_popup": "1"})  # con errores: vuelve a mostrar el formulario
     assert r.status_code == 200 and r["X-Frame-Options"] == "SAMEORIGIN"
+
+
+def test_la_gama_elegida_llega_a_la_app_y_al_admin(admin_client, db):
+    from core.models import ConfiguracionLaboratorio
+    c = ConfiguracionLaboratorio.actual()
+    c.gama = "celeste"
+    c.save()
+    for url in (reverse("admin:index"), reverse("pacientes:lista")):
+        assert '<meta name="gama" content="celeste">' in ver(admin_client, url), url

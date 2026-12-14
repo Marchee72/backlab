@@ -9,7 +9,7 @@ from cobranza.cargas import cargar_factura, cargar_recibos
 from cobranza.estados import estado_de, parsear_importe
 from cobranza.models import Factura, Movimiento
 from control.models import Diferencia
-from tests.conftest import leer_asset
+from tests.conftest import leer_asset, marcar_propio
 
 D = Decimal
 
@@ -98,12 +98,11 @@ def test_movimiento_manual_valida(admin_client, os_prueba, datos):
     assert f.movimientos.count() == 0
 
 
-def test_fecha_recepcion_recalcula_limites(admin_client, os_prueba):
+def test_fecha_recepcion_y_observaciones(admin_client, os_prueba):
     f = _factura(os_prueba, "1000")
-    d = Diferencia.objects.create(clave="TOTAL:x:", tipo="TOTAL_FACTURA", descripcion="d", factura=f)
     r = admin_client.post(reverse("cobranza:factura_datos", args=[f.pk]), {"fecha_recepcion": "2026-11-10", "observaciones": "ok"}, follow=True)
-    d.refresh_from_db(); f.refresh_from_db()
-    assert d.fecha_limite_reclamo == date(2027, 1, 9) and f.observaciones == "ok" and f.fecha_recepcion == date(2026, 11, 10)
+    f.refresh_from_db()
+    assert f.observaciones == "ok" and f.fecha_recepcion == date(2026, 11, 10)
     assert "admin" in r.content.decode()
 
 
@@ -178,19 +177,6 @@ def test_parsear_importe_punto_decimal_sugiere_coma():
         parsear_importe("1234.56")
 
 
-def test_fecha_recepcion_no_pisa_el_limite_de_las_diferencias_del_recibo(admin_client, os_prueba):
-    from cobranza.models import Recibo
-    f = _factura(os_prueba, "1000")
-    r = Recibo.objects.create(numero="1", fecha=date(2026, 11, 30), profesional_codigo="P", profesional_nombre="X",
-                              subtotal=0, total_retenciones=0, neto=0)
-    pct = Diferencia.objects.create(clave="PCT:x:0:", tipo="PORCENTAJE_RECIBO", descripcion="d", factura=f, recibo=r,
-                                    fecha_limite_reclamo=date(2027, 1, 29))
-    tot = Diferencia.objects.create(clave="TOTAL:x:", tipo="TOTAL_FACTURA", descripcion="d", factura=f)
-    admin_client.post(reverse("cobranza:factura_datos", args=[f.pk]), {"fecha_recepcion": "2026-11-10", "observaciones": ""})
-    pct.refresh_from_db(); tot.refresh_from_db()
-    assert pct.fecha_limite_reclamo == date(2027, 1, 29) and tot.fecha_limite_reclamo == date(2027, 1, 9)
-
-
 def test_detalle_de_factura_consultas_acotadas(admin_client, os_prueba):
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
@@ -209,3 +195,49 @@ def test_detalle_de_factura_consultas_acotadas(admin_client, os_prueba):
     with CaptureQueriesContext(connection) as muchas:
         admin_client.get(reverse("cobranza:factura", args=[f.pk]))
     assert len(muchas) == len(pocas)  # una consulta de valor U.B. por fecha, no por renglón
+
+
+def _con_renglones(os_prueba):
+    from cobranza.models import Prestacion
+    f = _factura(os_prueba, "300")
+    for i, codigo in enumerate(("0101", "0202"), 1):
+        Prestacion.objects.create(factura=f, renglon=i, fecha=date(2026, 10, 5), orden="O1", afiliado="A1",
+                                  codigo=codigo, descripcion=f"ANALISIS {codigo}", importe=D("150"))
+    return f
+
+
+def test_alternar_derivada(admin_client, os_prueba):
+    f = _con_renglones(os_prueba)
+    marcar_propio("0101")
+    url = reverse("cobranza:alternar_derivada", args=[f.pk, 1])
+    assert admin_client.get(url).status_code == 405
+    assert admin_client.post(url, {"derivada": "1"}).status_code == 302
+    assert f.prestaciones.get(renglon=1).derivada is True
+    admin_client.post(url, {"derivada": "0"})
+    assert f.prestaciones.get(renglon=1).derivada is False
+
+
+def test_detalle_muestra_se_derivo_solo_en_propios(admin_client, os_prueba):
+    f = _con_renglones(os_prueba)
+    marcar_propio("0101")
+    html = admin_client.get(reverse("cobranza:factura", args=[f.pk])).content.decode()
+    assert reverse("cobranza:alternar_derivada", args=[f.pk, 1]) in html
+    assert reverse("cobranza:alternar_derivada", args=[f.pk, 2]) not in html
+
+
+def test_reenviar_se_derivo_no_lo_deshace(admin_client, os_prueba):
+    f = _con_renglones(os_prueba)
+    marcar_propio("0101")
+    url = reverse("cobranza:alternar_derivada", args=[f.pk, 1])
+    admin_client.post(url, {"derivada": "1"})
+    admin_client.post(url, {"derivada": "1"})  # atrás + reenviar, u otra pestaña
+    assert f.prestaciones.get(renglon=1).derivada is True
+    admin_client.post(url, {"derivada": "0"})
+    assert f.prestaciones.get(renglon=1).derivada is False
+
+
+def test_se_derivo_solo_si_era_propio_en_la_fecha_del_renglon(admin_client, os_prueba):
+    f = _con_renglones(os_prueba)  # renglones del 05/10/2026
+    marcar_propio("0101", date(2026, 11, 1))
+    html = admin_client.get(reverse("cobranza:factura", args=[f.pk])).content.decode()
+    assert reverse("cobranza:alternar_derivada", args=[f.pk, 1]) not in html

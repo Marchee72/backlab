@@ -21,16 +21,17 @@
 {% endif %}
 <div class="tabla-scroll">
 <table data-tabla="obra-social" data-col-filtro="0" data-titulo="Detalle por obra social">
-  <thead><tr><th>Obra social</th><th>Factura</th><th class="derecha">Prest.</th><th class="derecha">Con costo</th><th class="derecha">Facturado</th><th class="derecha">Fact. con costo</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th><th class="derecha">Con pérdida</th><th class="derecha">Pérdida</th><th class="derecha">Fact. sin costo</th><th class="derecha">Control</th></tr></thead>
+  <thead><tr><th>Obra social</th><th>Factura</th><th class="derecha">Órdenes</th><th class="derecha">Pacientes</th><th class="derecha">$ por orden</th><th class="derecha">Prest.</th><th class="derecha">Con costo</th><th class="derecha">Facturado</th><th class="derecha">Fact. con costo</th><th class="derecha">Costo</th><th class="derecha">Ganancia</th><th class="derecha">Margen</th><th class="derecha">Con pérdida</th><th class="derecha">Pérdida</th><th class="derecha">Fact. sin costo</th><th class="derecha">Fact. propios</th><th class="derecha">Control</th></tr></thead>
   <tbody>
   {% for o in filas %}
-  <tr><td>{{ o.grupo }}</td><td>{{ o.facturas }}</td><td class="derecha">{{ o.prestaciones }}</td><td class="derecha">{{ o.con_costo }}</td>
+  <tr><td>{{ o.grupo }}</td><td>{{ o.facturas }}</td><td class="derecha">{{ o.ordenes }}</td><td class="derecha">{{ o.pacientes }}</td><td class="derecha">{{ o.por_orden|pesos }}</td><td class="derecha">{{ o.prestaciones }}</td><td class="derecha">{{ o.con_costo }}</td>
     <td class="derecha">{{ o.total_facturado|pesos }}</td><td class="derecha">{{ o.facturado_con_costo|pesos }}</td>
     <td class="derecha">{% if o.aproximado %}≈ {% endif %}{{ o.costo|pesos }}</td>
     <td class="derecha{% if o.ganancia is not None and o.ganancia < 0 %} vencido{% endif %}">{% if o.aproximado %}≈ {% endif %}{{ o.ganancia|pesos }}</td>
     <td class="derecha">{{ o.margen|pill_margen:o.aproximado }}</td><td class="derecha">{{ o.con_perdida }}</td>
     <td class="derecha{% if o.perdida is not None and o.perdida < 0 %} vencido{% endif %}">{% if o.aproximado %}≈ {% endif %}{{ o.perdida|pesos }}</td>
     <td class="derecha">{{ o.facturado_sin_costo|pesos }}</td>
+    <td class="derecha">{{ o.facturado_propios|pesos }}</td>
     <td class="derecha">{% if o.control == 0 %}0{% else %}<b class="vencido">{{ o.control|pesos }}</b>{% endif %}</td></tr>
   {% endfor %}
   </tbody>

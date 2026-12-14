@@ -22,8 +22,9 @@ div.breadcrumbs a { color: var(--accion); font-weight: 600; }
 .atras { max-width: 1600px; margin: 0 auto; padding: 14px 28px 0; width: 100%; }
 .atras + nav div.breadcrumbs { padding-top: 10px; }
 
-/* índice */
-.ajustes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
+/* índice: columnas sin huecos entre cajas de distinto alto */
+.ajustes { columns: 340px; column-gap: 16px; }
+.ajustes > section { break-inside: avoid; margin-bottom: 16px; padding: 16px 18px; }
 #content .ajustes h2 { margin: 0 0 6px; }
 .ajustes ul { margin: 0; padding: 0; }
 .ajustes li { display: flex; align-items: center; gap: 10px; list-style: none; padding: 4px 0; border-top: 1px solid var(--linea); }
@@ -33,51 +34,161 @@ div.breadcrumbs a { color: var(--accion); font-weight: 600; }
 /* cajas y tablas */
 .module { background: #fff; border: 1px solid var(--regla); border-radius: 14px; margin-bottom: 16px; overflow: hidden; }
 fieldset.module { padding: 4px 0 8px; min-width: 0; }
-.module#changelist { background: none; border: 0; overflow: visible; }
-body select { height: auto; padding: 8px 34px 8px 12px; min-height: 38px; border-color: var(--campo-borde); border-radius: 9px; }
-.form-row :is(input:not([type=checkbox], [type=radio], [type=submit], [type=button]), textarea) { max-width: 100%; border-color: var(--campo-borde); border-radius: 9px; padding: 8px 12px; font-size: 14px; }
-.form-row select { max-width: 100%; min-width: 180px; border-color: var(--campo-borde); border-radius: 9px; padding: 8px 34px 8px 12px; font-size: 14px; }
-.form-row :is(div, p) { min-width: 0; }
+.module#changelist { background: none; border: 0; overflow: visible; min-height: 0; }
+/* formularios: como los de la app (.campos): etiqueta arriba, dos columnas, campos a todo el ancho */
+.change-form #content-main form > div, .change-password #content-main form > div { max-width: 880px; }
+body fieldset.module.aligned { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px 14px; align-items: start; padding: 18px 20px 20px; }
+fieldset.module.aligned > :not(.form-row) { grid-column: 1 / -1; margin: 0; }
+fieldset.module.aligned > :is(h2, .fieldset-heading) { margin: -18px -20px 0; }
+body .aligned .form-row { border: 0; padding: 0; margin: 0; min-width: 0; overflow: visible; }
+.aligned .form-row:has(textarea, .selector, input[type=file], .form-multiline, ul:not(.errorlist), .help li) { grid-column: 1 / -1; }
+body .aligned .form-row > div, .aligned .form-row .flex-container:not(.checkbox-row, .form-multiline) { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: auto; max-width: 100%; min-width: 0; }
+.aligned .form-row .checkbox-row { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 38px; }
+body .aligned label, body .aligned .checkbox-row label { width: auto; min-width: 0; margin: 0; padding: 0; font-weight: 600; font-size: 13px; color: var(--tinta); }
+body .aligned label::first-letter, .aligned legend::first-letter { text-transform: uppercase; }
+body .aligned label { display: block; }
+body .aligned .form-row :is(input:not([type=checkbox], [type=radio], [type=submit], [type=button]), textarea, select) { width: 100%; max-width: 100%; min-width: 0; margin: 0; font-size: 14px; border: 1px solid var(--campo-borde); border-radius: 9px; }
+body .aligned .form-row :is(input:not([type=checkbox], [type=radio], [type=submit], [type=button], [type=file]), textarea) { padding: 8px 12px; min-height: 38px; }
+body .aligned .help, body .aligned ul.errorlist, body .aligned .readonly { margin: 5px 0 0; padding: 0; }
+body .aligned .readonly { min-height: 38px; display: flex; align-items: center; margin: 0; }
+.help, p.help, form p.help { color: var(--tinta-suave); font-size: 12px; }
+.help ul { margin: 0; padding-left: 16px; }
+.aligned fieldset { border: 0; padding: 0; margin: 0; }
+.datetimeshortcuts { display: none; }
+
+/* acciones sobre un campo relacionado: pills con texto en vez de los íconos de Django */
+body .related-widget-wrapper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+body .related-widget-wrapper > select { flex: 1 1 160px; width: auto !important; }
+body .related-widget-wrapper-link { display: inline-block; margin: 0; padding: 6px 12px; border-radius: 99px; background: var(--resalte-suave); color: var(--accion); font-size: 13px; font-weight: 700; line-height: 1.45; text-decoration: none; opacity: 1; }
+.related-widget-wrapper-link img { display: none; }
+.related-widget-wrapper-link.add-related::after { content: "Nuevo"; }
+.related-widget-wrapper-link.change-related::after { content: "Editar"; }
+.related-widget-wrapper-link.view-related::after { content: "Ver"; }
+.related-widget-wrapper-link.delete-related::after { content: "Borrar"; }
+body .related-widget-wrapper-link.delete-related { color: var(--vencido); background: color-mix(in srgb, var(--vencido) 9%, #fff); }
+.related-widget-wrapper-link:not([href]) { display: none; }
+body .related-widget-wrapper-link:hover { background: var(--boton); color: #fff; }
+body .related-widget-wrapper-link.delete-related:hover { background: var(--vencido); color: #fff; }
+
 .module h2, .module caption, .inline-group h2, .module h3 { background: var(--papel); color: var(--tinta); text-transform: none; font-weight: 700; text-align: left; padding: 12px 18px; border-bottom: 1px solid var(--regla); font-size: 15px; }
 fieldset .fieldset-heading, fieldset .inline-heading, :not(.inline-related) .collapse summary { background: var(--papel); color: var(--tinta); border: 0; }
-.form-row { border-bottom-color: var(--linea); padding: 14px 18px; }
-.form-row:last-child { border-bottom: 0; }
-.aligned label { font-weight: 600; color: var(--tinta); font-size: 13px; padding-top: 8px; }
-.help, p.help, form p.help { color: var(--tinta-suave); font-size: 12px; margin-top: 5px; }
+.form-row { border-bottom-color: var(--linea); }
 .inline-group .tabular tr.has_original td { padding-top: 10px; }
+
+/* distribución: de a pares; ocupa toda la fila lo que se lee como texto o es el sujeto del registro */
+.aligned .form-row:is(.field-descripcion, .field-analisis, .field-nota, .field-notas, .field-concepto, .field-componentes, .field-ver_practicas),
+:is(.model-obrasocial, .model-pacientepresentado, .model-group) .aligned .form-row:is(.field-nombre, .field-name),
+:is(.model-valorub, .model-excepcionub) .aligned .field-obra_social,
+.model-derivacion .aligned .field-paciente,
+.model-user .aligned .form-row { grid-column: 1 / -1; }
+.aligned .form-row:has(.checkbox-row) { align-self: end; }
+body fieldset.module > .description { margin: 0; padding: 0; color: var(--tinta-suave); font-size: 13px; }
+/* campo por número (raw id): «Buscar» al lado, no debajo */
+body .aligned .form-row div:has(> .related-lookup) { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+div:has(> .related-lookup) > label { flex: 0 0 100%; }
+body .aligned .form-row div > input:has(+ .related-lookup) { flex: 1 1 80px; width: auto; }
+div > .related-lookup { align-self: center; }
+div > .related-lookup ~ strong { flex: 0 0 100%; font-size: 13px; }
+/* con las cuatro acciones a la vista, van en su propio renglón debajo del select */
+body .related-widget-wrapper:has(> .change-related[href]) > select { flex-basis: 100%; }
+.aligned .form-row:has(.help) .checkbox-row { min-height: 0; }
+.model-configuracionlaboratorio .aligned .form-row { grid-column: 1 / -1; }
+
+/* errores: debajo de su campo y sin franja gris (Django los pone arriba y parecen del anterior) */
+body .aligned .form-row.errors { display: flex; flex-direction: column; background: none; }
+.aligned .form-row.errors > ul.errorlist { order: 1; }
+body .aligned .form-row ul.errorlist, body .aligned .form-row ul.errorlist li { padding: 0; font-size: 12px; font-weight: 600; background: none; }
+body .aligned .form-row.errors :is(input:not([type=checkbox], [type=radio]), select, textarea) { border-color: var(--vencido); }
+
+/* permisos y grupos: las dos listas de Django sin su barra negra */
+body .selector { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+body .selector :is(.selector-available, .selector-chosen) { width: 100%; }
+body .selector .selector-available-title, body .selector .selector-chosen-title { background: var(--papel); color: var(--tinta); border: 1px solid var(--campo-borde); border-bottom: 0; border-radius: 9px 9px 0 0; padding: 8px 12px; }
+body .selector :is(.selector-available-title, .selector-chosen-title) :is(h2, label, .helptext, p) { background: none; color: var(--tinta); border: 0; padding: 0; margin: 0; }
+body .selector .selector-filter { margin: 0; padding: 8px; border-color: var(--campo-borde); }
+body .selector select { width: 100% !important; height: 180px !important; border-radius: 0 0 9px 9px; padding: 6px; }
+body .selector ul.selector-chooser { align-self: center; }
+body .selector :is(.selector-chooseall, .selector-clearall) { margin: 6px auto 0; }
+
+/* dentro del cajón lateral: igual que los cajones de la app (fondo blanco, sin cajas, pie con la acción) */
+.ventana-admin { overflow: hidden; }
+.ventana-admin iframe { flex: 1; width: 100%; min-height: 70dvh; border: 0; background: #fff; }
+body.popup { background: #fff; }
+body.popup .ventana-admin { width: calc(100vw - 40px); } /* cajón dentro del cajón: queda borde para ver dónde se está y cerrarlo */
+body.popup .main > .content { padding: 20px 22px 0; }
+body.popup #content { padding: 0; }
+body.popup #content h1 { display: none; }
+body.popup #content > h2, body.popup #content-main > h2 { margin: 0 0 14px; }
+body.popup .object-tools { display: none; }
+body.popup #content-main form > div { max-width: none; }
+body.popup fieldset.module { background: none; border: 0; border-radius: 0; overflow: visible; margin: 0 0 20px; padding: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+body.popup fieldset.module + fieldset.module { border-top: 1px solid var(--linea); padding-top: 16px; }
+body.popup fieldset.module > :is(h2, .fieldset-heading) { margin: 0; padding: 0; background: none; border: 0; font-size: 15px; }
+body.popup .submit-row { flex-direction: row; justify-content: flex-start; align-items: center; gap: 8px; position: sticky; bottom: 0; z-index: 5; background: #fff; border-top: 1px solid var(--linea); margin: 0; padding: 14px 0 20px; }
+body.popup .submit-row input.default { min-width: 140px; }
+body.popup .submit-row a.deletelink { margin: 0 0 0 auto; }
+body.popup .errornote { margin: 0 0 14px; padding: 10px 12px; font-size: 13px; }
+body.popup ul.errorlist.nonfield { margin: 0 0 14px; }
+/* «Antes de guardar»: reemplaza al pie, sin caja anidada (Drawer-Form Rule) */
+.retro { display: grid; gap: 8px; margin: 0; padding: 14px 18px 20px; background: var(--tibio); border-top: 1px solid var(--tibio-borde); }
+#content .retro h2 { margin: 0; font-size: 15px; }
+.retro ul { margin: 0; padding-left: 18px; }
+.retro p { margin: 0; font-size: 13px; font-weight: 600; }
+.retro label { display: flex; align-items: baseline; gap: 8px; font-weight: 600; font-size: 13px; color: var(--tinta); }
+.retro .pie { margin: 6px 0 0; border-top: 0; padding-top: 0; }
+.retro .pie .boton.linea { margin-left: auto; }
+body.popup .retro { position: sticky; bottom: 0; z-index: 5; margin-inline: -22px; padding-inline: 22px; }
+@media (max-width: 540px) { body.popup .retro { margin-inline: -16px; padding-inline: 16px; } }
+/* confirmar un borrado */
+body.delete-confirmation #content > form > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--linea); padding: 14px 0 20px; }
+body.delete-confirmation #content form input[type=submit] { height: auto; padding: 8px 18px; border-radius: 99px; background: var(--vencido); color: #fff; }
+body.delete-confirmation #content form input[type=submit]:hover { background: var(--vencido); filter: brightness(1.15); }
+body.delete-confirmation .cancel-link { height: auto; line-height: 1.45; padding: 7px 18px; border: 1px solid currentColor; border-radius: 99px; background: #fff; color: var(--tinta); font-weight: 700; margin: 0; }
+@media (max-width: 540px) {
+  body.popup .main > .content { padding-inline: 16px; }
+  body.popup fieldset.module { grid-template-columns: minmax(0, 1fr); }
+}
+
+body select { height: auto; padding: 8px 34px 8px 12px; min-height: 38px; border-color: var(--campo-borde); border-radius: 9px; }
 #changelist .results, #change-history { background: #fff; border: 1px solid var(--regla); border-radius: 14px; overflow-x: auto; max-height: min(64vh, 600px); }
 #change-history { display: block; max-width: 100%; }
 #changelist table thead th, #change-history th { position: sticky; top: 0; z-index: 2; background: var(--gris); text-transform: none; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--regla); padding: 11px 10px; }
 #changelist table tbody tr:nth-child(odd), #changelist table tbody tr:nth-child(even) { background: #fff; }
 #changelist table tbody tr:hover td, #changelist table tbody tr:hover th { background: color-mix(in srgb, var(--resalte) 6%, #fff); }
+#result_list tbody tr { cursor: pointer; }
 #result_list tbody th a { font-weight: 700; }
 
-/* buscar, acciones y filtros */
-#changelist-form .actions, #changelist #toolbar, .paginator { background: none; border: 0; }
-#changelist #toolbar { padding: 12px 16px; margin-bottom: 12px; background: var(--tibio); border: 1px solid var(--tibio-borde); border-radius: 14px; box-shadow: none; }
-body #changelist #toolbar form input#searchbar { height: auto; border-radius: 99px; padding: 7px 16px; margin: 0 8px 0 0; font-size: 14px; flex: 0 1 320px; width: 320px; min-width: 0; border-color: var(--campo-borde); }
-#changelist-filter { background: #fff; border: 1px solid var(--regla); border-radius: 14px; margin-left: 16px; overflow: hidden; }
-#changelist-filter h2 { font-size: 15px; background: var(--tibio); color: var(--titulo); border-bottom: 1px solid var(--tibio-borde); padding: 11px 15px; }
-#changelist-filter details > summary { display: block; background: none; color: var(--tinta); border-radius: 0; padding: 6px 15px; font-size: 13px; font-weight: 700; margin: 0; }
-#changelist-filter li { padding: 2px 12px; }
-#changelist-filter li a { border-radius: 99px; padding: 3px 10px; display: inline-block; font-size: 13px; }
-#changelist-filter li a:hover { background: var(--resalte-suave); color: var(--accion); }
-#changelist-filter li.selected { border-left: 0; padding-left: 12px; }
-#changelist-filter li.selected a { background: var(--boton); color: #fff; border-radius: 99px; padding: 3px 11px; display: inline-block; font-weight: 700; }
+/* buscar y filtros: misma barra tibio que .filtros, al ras de la tabla */
+#changelist-form .actions, .paginator { background: none; border: 0; }
+#changelist #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 11px 16px; margin: 0 0 14px; background: var(--tibio); border: 1px solid var(--tibio-borde); border-radius: 14px; box-shadow: none; }
+#changelist #toolbar:has(~ #changelist-form .results) { margin-bottom: 0; padding-block: 12px 14px; border-radius: 14px 14px 0 0; }
+#changelist #toolbar ~ #changelist-form .results { border-top: 0; border-radius: 0 0 14px 14px; }
+#changelist #toolbar #changelist-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+body #changelist #toolbar form input#searchbar { height: auto; border-radius: 99px; padding: 7px 16px; margin: 0; font-size: 14px; flex: 1 1 220px; width: 300px; max-width: 100%; min-width: 0; border-color: var(--campo-borde); }
+#changelist-search .help { flex-basis: 100%; margin: 0; }
+#changelist-form > p.nota { margin: 12px 2px; }
 .paginator { padding: 10px 4px; font-size: 13px; color: var(--tinta-suave); }
 .paginator a:link, .paginator a:visited { border-radius: 99px; padding: 4px 10px; background: #fff; border: 1px solid var(--regla); color: var(--tinta); font-weight: 600; }
 .paginator a:hover { background: var(--resalte-suave); border-color: var(--boton); color: var(--accion); }
 .paginator .this-page { background: var(--boton); color: #fff; border-radius: 99px; padding: 4px 10px; font-weight: 700; }
 
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.actions label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+
 /* botones: las mismas pills de la app */
-body input[type=submit], body input[type=button], body .button, body .submit-row input, body #changelist #toolbar form input[type=submit], body .actions .button, body #changelist .actions button {
+body #changelist-form .actions button, body input[type=submit], body input[type=button], body .button, body .submit-row input, body #changelist #toolbar form input[type=submit], body .actions .button, body #changelist .actions button {
   font: 700 14px var(--fuente); height: auto; line-height: 1.45; padding: 8px 18px; border: 0; border-radius: 99px;
   background: var(--resalte-suave); color: var(--accion); text-transform: none; cursor: pointer;
 }
-input[type=submit]:hover, .button:hover, .submit-row input:hover { background: #FFDDD1; }
+input[type=submit]:hover, .button:hover, .submit-row input:hover { background: var(--tibio-hover); }
 body .submit-row input.default, body input[type=submit].default { background: var(--boton); color: #fff; text-transform: none; }
 body .submit-row input.default:hover, body input[type=submit].default:hover { background: var(--accion); }
 body .actions .button, body #changelist .actions button { padding-block: 6px; }
+body #changelist #toolbar form input[type=submit] { background: var(--boton); color: #fff; box-shadow: none; }
+body #changelist #changelist-form .actions button.button { font-weight: 700; padding: 8px 18px; border: 0; border-radius: 99px; background: var(--resalte-suave); color: var(--accion); box-shadow: none; }
+body #changelist #changelist-form .actions select { height: auto; min-height: 38px; min-width: 220px; padding: 7px 34px 7px 12px; border: 1px solid var(--campo-borde); border-radius: 9px; font-size: 14px; }
+.related-lookup { display: inline-block; align-self: flex-start; margin: 0; width: auto; height: auto; padding: 6px 12px; border-radius: 99px; background: var(--resalte-suave); color: var(--accion); font-size: 13px; font-weight: 700; text-indent: 0; overflow: visible; }
+.related-lookup::after { content: "Buscar"; }
 .submit-row { background: none; border: 0; padding: 4px 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .submit-row input, .submit-row input.default { margin: 0; }
 body .submit-row a.deletelink, body .submit-row a.closelink { display: inline-block; height: auto; line-height: 1.45; padding: 7px 18px; border-radius: 99px; border: 1px solid currentColor; background: #fff; font-weight: 700; margin: 0; }
@@ -99,12 +210,11 @@ ul.messagelist li.error { background-color: color-mix(in srgb, var(--vencido) 8%
 
 @media (max-width: 767px) {
   .main > .content { padding: 14px 14px 40px; }
-  body .aligned .form-row > div { width: auto; max-width: 100%; }  /* el admin los mide contra la ventana y se salen de la caja */
-  body .form-row :is(input:not([type=checkbox], [type=radio], [type=file]), textarea) { min-width: 0; max-width: 100%; }
-  body .form-row .flex-container > :is(input:not([type=checkbox], [type=radio], [type=file]), textarea) { flex: 1 1 0; width: 100%; }
+  body:not(.popup) fieldset.module.aligned { padding: 14px; }
+  fieldset.module.aligned > :is(h2, .fieldset-heading) { margin: -14px -14px 0; }
   div.breadcrumbs { padding: 12px 14px 0; }
   .atras { padding: 12px 14px 0; }
   ul.messagelist li { margin-inline: 14px; }
-  #changelist-filter { margin-left: 0; }
+  #changelist #toolbar #changelist-search { flex: 1 1 100%; }
   body .submit-row a.deletelink { margin-left: 0; text-align: center; }
 }

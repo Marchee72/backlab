@@ -92,6 +92,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.contrib.auth.middleware.LoginRequiredMiddleware',
     'simple_history.middleware.HistoryRequestMiddleware',
+    'core.middleware.popups_del_admin_enmarcables',  # antes de XFrameOptions: pisa su cabecera a la vuelta
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -174,8 +175,6 @@ LOGIN_REDIRECT_URL = "inicio"
 LOGOUT_REDIRECT_URL = "login"
 
 BACKLAB_TOLERANCIA = Decimal("1.00")
-BACKLAB_DIAS_RECLAMO = 60
-BACKLAB_DIAS_AVISO_RECLAMO = 15
 BACKLAB_DIAS_FACTURA_VIEJA = 120
 BACKLAB_IVA = Decimal("0.21")
 

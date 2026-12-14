@@ -1,6 +1,5 @@
 from datetime import date, timedelta
 
-from django.conf import settings
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,12 +16,13 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from control.models import Diferencia
 from precios.servicios import valor_ub
+from precios.turner import es_propio, tipos_propio
 
 from .cargas import (
     ExcepcionConflicto, FacturaExistente, ObraSocialDesconocida, ReciboExistente, cargar_factura, cargar_recibos, crear_excepcion_desde_diferencia, marcar_error_ctb,
     vista_previa_factura, vista_previa_recibos)
 from .estados import ETIQUETAS, estado_de, parsear_importe
-from .models import Factura, Movimiento, Recibo
+from .models import Factura, Movimiento, Prestacion, Recibo
 
 MAX_BYTES = 2_000_000
 
@@ -177,10 +177,24 @@ def facturas(request):
 
 def factura(request, pk):
     f = get_object_or_404(Factura.objects.select_related("obra_social").prefetch_related("movimientos__creado_por"), pk=pk)
+    tipos = tipos_propio()
+    prestaciones = list(f.prestaciones.all())
+    for p in prestaciones:
+        p.propio = es_propio(tipos, p.codigo, p.fecha)
     return render(request, "cobranza/factura_detalle.html", {
         "factura": f, "grupos": _filas(f), "estado": estado_de(f, timezone.localdate()),
-        "movimientos": f.movimientos.all(), "prestaciones": f.prestaciones.all(),
+        "movimientos": f.movimientos.all(), "prestaciones": prestaciones,
         "tipos": ("REAJUSTE", "DEBITO", "AJUSTE")})
+
+
+@require_POST
+def alternar_derivada(request, pk, renglon):
+    """Marca (`derivada=1`) o desmarca que un análisis propio de este renglón se derivó (falla de equipo, falta de reactivo).
+    Fija el valor pedido, no lo invierte: reenviar el formulario no deshace la marca."""
+    p = get_object_or_404(Prestacion, factura_id=pk, renglon=renglon)
+    p.derivada = request.POST.get("derivada") == "1"
+    p.save(update_fields=["derivada"])
+    return redirect(reverse("cobranza:factura", args=[pk]) + "#renglones")
 
 
 @require_POST
@@ -228,11 +242,8 @@ def factura_datos(request, pk):
         f.fecha_recepcion = nueva
         f.save(update_fields=["observaciones", "fecha_recepcion"])
         if nueva != anterior:
-            # las diferencias de un recibo (PCT) vencen desde la fecha del recibo, no desde la recepción
-            f.diferencias.filter(recibo=None).update(fecha_limite_reclamo=nueva + timedelta(days=settings.BACKLAB_DIAS_RECLAMO))
             messages.success(
-                request, f"Fecha de recepción cambiada de {anterior:%d/%m/%Y} a {nueva:%d/%m/%Y} por {request.user.get_username()}; "
-                         "se recalcularon las fechas límite de reclamo.")
+                request, f"Fecha de recepción cambiada de {anterior:%d/%m/%Y} a {nueva:%d/%m/%Y} por {request.user.get_username()}.")
         else:
             messages.success(request, "Datos guardados.")
     return redirect("cobranza:factura", pk=pk)

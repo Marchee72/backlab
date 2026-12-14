@@ -320,7 +320,7 @@
     var tinta = token("tinta"), papel = token("papel");
     var tablaId = d.tabla || null;
     var seleccionado = null;
-    var paletaDefecto = ["resalte", "tinta", "cobrado", "titulo", "tinta-suave", "gris"];
+    var paletaDefecto = ["resalte", "acento", "tinta", "cobrado", "titulo", "tinta-suave", "gris"];
     var fmt = d.formato || "pesos";
 
     function colores() {

@@ -61,7 +61,7 @@ def test_no_encontrado_y_cierre(os_prueba):
     assert cruzar(p).estado == "NO_ENCONTRADO"
     assert cerrar_presentacion(pres) == 1
     d = Diferencia.objects.get(clave=f"PACIENTE:{p.id}:")
-    assert d.tipo == "PACIENTE_NO_ENCONTRADO" and d.paciente == p and d.fecha_limite_reclamo and "PACIENTE DE PRUEBA" not in d.descripcion
+    assert d.tipo == "PACIENTE_NO_ENCONTRADO" and d.paciente == p and "PACIENTE DE PRUEBA" not in d.descripcion
     pres.refresh_from_db()
     assert pres.cerrada
 

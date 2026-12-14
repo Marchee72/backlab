@@ -15,9 +15,8 @@ from cobranza.estados import COBRO, estado_de
 from cobranza.models import Factura, Recibo
 from control.models import Diferencia
 from metricas.calculos import analisis_mas_pedidos, filas, periodo_de
-from pacientes.models import Derivacion
 
-ABIERTAS = ("PENDIENTE", "RECLAMADA")
+ABIERTAS = ("PENDIENTE",)
 CERO = Decimal(0)
 
 
@@ -103,8 +102,7 @@ def cargas_recientes() -> dict:
     """Lo último que se cargó de cada tipo, para que el acceso muestre qué está faltando."""
     return {
         "factura": Factura.objects.filter(historica=False).order_by("-periodo", "-fecha_recepcion").first(),
-        "recibo": Recibo.objects.order_by("-fecha").first(),
-        "derivacion": Derivacion.objects.order_by("-fecha").first()}
+        "recibo": Recibo.objects.order_by("-fecha").first()}
 
 
 def grupos_de_diferencias() -> int:

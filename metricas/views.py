@@ -50,7 +50,9 @@ def _pantalla(request, nombre, titulo, plantilla, ctx_fn, tabla_fn, filtros=()):
 
 def resumen(request):
     def ctx(d, h):
-        r = c.resumen(c.filas(d, h))
+        fs = c.filas(d, h)
+        r = c.resumen(fs)
+        posteriores = c.cobrado_posterior({f.factura_id for f in fs}, h)
         g_comp = None
         if r.facturado > 0:
             g_comp = {
@@ -70,14 +72,16 @@ def resumen(request):
                 "valores": [_num(r.cobrado), _num(r.saldo_pendiente)],
                 "colores": ["cobrado", "resalte"],
             }
-        return {"r": r, "g_comp": g_comp, "g_cob": g_cob}
+        return {"r": r, "g_comp": g_comp, "g_cob": g_cob, "posteriores": posteriores,
+                "total_posterior": sum((i for _, i in posteriores), Decimal(0))}
 
     def tabla(x):
         r = x["r"]
         return (["Concepto", "Valor"], [
             ["Prestaciones con costo", r.con_costo], ["Prestaciones sin costo", r.sin_costo],
             ["Facturado", r.facturado], ["Facturado con costo", r.facturado_con_costo],
-            ["Facturado sin costo", r.facturado_sin_costo], ["Costo", r.costo], ["Ganancia", r.ganancia],
+            ["Facturado sin costo", r.facturado_sin_costo], ["Prestaciones propias", r.propios],
+            ["Facturado propios", r.facturado_propios], ["Costo", r.costo], ["Ganancia", r.ganancia],
             ["Margen %", _pct(r.margen)], ["Análisis que pierden", r.analisis_que_pierden],
             ["Cobrado", r.cobrado], ["Saldo pendiente", r.saldo_pendiente],
             ["Diferencias pendientes", r.diferencias_pendientes], ["Incluye costos aproximados", "Sí" if r.aproximado else "No"]])
@@ -153,11 +157,11 @@ def obra_social(request):
         return {"filas": fs, "g_os": g_os}
 
     def tabla(x):
-        return (["Obra social", "Facturas", "Prestaciones", "Con costo", "Total facturado", "Facturado con costo", "Costo",
-                 "Ganancia", "Margen %", "Prestaciones con pérdida", "Pérdida $", "Facturado sin costo",
+        return (["Obra social", "Facturas", "Órdenes", "Pacientes", "$ por orden", "Prestaciones", "Con costo", "Total facturado", "Facturado con costo", "Costo",
+                 "Ganancia", "Margen %", "Prestaciones con pérdida", "Pérdida $", "Facturado sin costo", "Facturado propios",
                  "Control (renglones − total)", "Facturas con diferencia"],
-                [[o.grupo, o.facturas, o.prestaciones, o.con_costo, o.total_facturado, o.facturado_con_costo, o.costo,
-                  o.ganancia, _pct(o.margen), o.con_perdida, o.perdida, o.facturado_sin_costo, o.control, o.facturas_con_diferencia] for o in x["filas"]])
+                [[o.grupo, o.facturas, o.ordenes, o.pacientes, o.por_orden, o.prestaciones, o.con_costo, o.total_facturado, o.facturado_con_costo, o.costo,
+                  o.ganancia, _pct(o.margen), o.con_perdida, o.perdida, o.facturado_sin_costo, o.facturado_propios, o.control, o.facturas_con_diferencia] for o in x["filas"]])
     return _pantalla(request, "obra_social", "Margen por obra social", "metricas/obra_social.html", ctx, tabla)
 
 
@@ -258,28 +262,6 @@ def prestaciones(request):
                 [[f.factura, f.grupo_os, f.fecha, f.codigo, f.descripcion, f.facturado, f.esperado, f.costo, f.ganancia,
                   _pct(f.margen)] for f in x["filas"]])
     return _pantalla(request, "prestaciones", "Prestaciones", "metricas/prestaciones.html", ctx, tabla)
-
-
-def atendio(request):
-    def ctx(d, h):
-        fs = c.por_quien_atendio(d, h)
-        g_at = None
-        if len(fs) >= 2:
-            et = [a.etiqueta for a in fs]
-            g_at = {
-                "horizontal": True, "etiquetas": et,
-                "modos": [
-                    {"id": "liquidado", "etiqueta": "Importe liquidado", "formato": "pesos", "color": "resalte",
-                     "valores": [_num(a.liquidado) for a in fs]},
-                    {"id": "pacientes", "etiqueta": "Pacientes", "formato": "numero", "color": "tinta",
-                     "valores": [a.pacientes for a in fs]},
-                ],
-            }
-        return {"filas": fs, "g_at": g_at}
-
-    def tabla(x):  # sin nombres de pacientes: §7.5 pide solo cantidad e importe
-        return (["Atendió", "Pacientes presentados", "Importe liquidado"], [[a.etiqueta, a.pacientes, a.liquidado] for a in x["filas"]])
-    return _pantalla(request, "atendio", "Por quién atendió", "metricas/atendio.html", ctx, tabla)
 
 
 def evolucion(request):

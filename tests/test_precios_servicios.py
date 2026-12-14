@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from precios.models import ExcepcionUB, PracticaNBU, ValorUB, VersionNBU
+from precios.models import ExcepcionUB, PracticaNBU, ValorUB, VersionNBU, VersionNBUObraSocial
 from precios.servicios import precio_esperado, ub_de, valor_ub
 
 D = Decimal
@@ -88,3 +88,30 @@ def test_sin_datos_devuelve_none(db, os_prueba):
 def test_redondeo(db, os_prueba):
     _datos(os_prueba, "660001", "1.5", "1414.41")
     assert precio_esperado(os_prueba, "660001", date(2026, 3, 1)) == D("2121.62")
+
+
+def test_version_vigente_por_fecha(db, os_prueba):
+    nueva = VersionNBU.objects.create(nombre="NUEVA")
+    PracticaNBU.objects.create(version=os_prueba.version_nbu, codigo="660001", ub=D("2"))
+    PracticaNBU.objects.create(version=nueva, codigo="660001", ub=D("5"))
+    VersionNBUObraSocial.objects.create(obra_social=os_prueba, version=nueva, desde=date(2027, 1, 1))
+    assert ub_de(os_prueba, "660001", date(2026, 12, 31)) == D("2")  # antes de la vigencia: versión inicial
+    assert ub_de(os_prueba, "660001", date(2027, 1, 1)) == D("5")
+
+
+def test_version_vigente_sigue_su_base(db, os_prueba):
+    base = VersionNBU.objects.create(nombre="BASE")
+    hija = VersionNBU.objects.create(nombre="HIJA", base=base)
+    PracticaNBU.objects.create(version=base, codigo="660002", ub=D("3"))
+    VersionNBUObraSocial.objects.create(obra_social=os_prueba, version=hija, desde=date(2027, 1, 1))
+    assert ub_de(os_prueba, "660002", date(2027, 2, 1)) == D("3")
+
+
+def test_vigencias_se_leen_una_vez_por_obra_social(db, os_prueba):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    PracticaNBU.objects.create(version=os_prueba.version_nbu, codigo="660001", ub=D("2"))
+    with CaptureQueriesContext(connection) as q:
+        for dia in range(1, 20):
+            ub_de(os_prueba, "660001", date(2026, 3, dia))
+    assert sum("versionnbuobrasocial" in x["sql"] for x in q.captured_queries) == 1

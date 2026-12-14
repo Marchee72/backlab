@@ -12,7 +12,6 @@ from control.models import Diferencia
 from core.templatetags.formatos import pesos, porcentaje
 from core.inicio import estados_facturas, plata_por_periodo, rankings_inicio
 from metricas.calculos import analisis_mas_pedidos, filas
-from pacientes.models import Derivacion
 from tests.test_metricas import db_octubre  # noqa: F401  (fixture: 8 facturas de octubre + recibo 30/11)
 
 HOY = date(2026, 12, 4)
@@ -89,14 +88,13 @@ def test_inicio_accesos_y_diferencias(admin_client, factura):
     f = factura(date(2026, 10, 1), "100")
     Recibo.objects.create(numero="1", fecha=date(2026, 11, 30), profesional_codigo="P", profesional_nombre="X",
                           subtotal=1, total_retenciones=0, neto=1)
-    Derivacion.objects.create(laboratorio="TURNER", analisis="x", importe=1, documento="d", fecha=date(2026, 11, 28))
     for clave in ("a", "b"):  # dos renglones del mismo grupo (tipo, factura, código)
         Diferencia.objects.create(clave=clave, tipo="TOTAL_FACTURA", descripcion="SECRETO", monto=Decimal("3"), factura=f)
     html = admin_client.get("/").content.decode()
-    for nombre in ("cobranza:subir", "cobranza:subir_recibo", "pacientes:cargar_derivaciones", "precios:presupuesto",
+    for nombre in ("cobranza:subir", "cobranza:subir_recibo", "precios:presupuesto",
                    "control:diferencias"):
         assert f'href="{reverse(nombre)}"' in html, nombre
-    assert "octubre 2026" in html and "30/11/2026" in html and "28/11/2026" in html
+    assert "octubre 2026" in html and "30/11/2026" in html
     assert "Ir a" in html and re.search(r'class="cuenta-grupos"[^>]*>1 grupo<', html)
     assert f'href="{reverse("metricas:analisis")}"' in html
     assert "Último mes facturado" in html
@@ -190,3 +188,14 @@ def test_inicio_con_datos_reales(admin_client, db_octubre, django_assert_max_num
     t = r.context["plata"]["total"]
     assert t.facturado == sum(f.total for f in Factura.objects.all())
     assert t.falta == sum(e.saldo for _, e in estados_facturas(timezone.localdate()) if e.saldo > 1) > 0
+
+
+def test_menu_e_inicio_sin_derivaciones(admin_client):
+    html = admin_client.get(reverse("inicio")).content.decode()
+    assert reverse("pacientes:derivaciones") not in html
+    assert reverse("pacientes:cargar_derivaciones") not in html
+    assert admin_client.get(reverse("pacientes:derivaciones")).status_code == 200  # la lógica sigue
+
+
+def test_metricas_sin_por_quien_atendio(admin_client):
+    assert "Por quién atendió" not in admin_client.get(reverse("metricas:resumen"), {"mes": "2026-10"}).content.decode()

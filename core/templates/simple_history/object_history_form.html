@@ -1,0 +1,2 @@
+{% extends "simple_history/object_history_form.html" %}
+{% block submit_buttons_bottom %}{% if cambios_retro %}{% include "admin/retro_panel.html" with pie=block.super %}{% else %}{{ block.super }}{% endif %}{% endblock %}

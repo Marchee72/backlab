@@ -20,7 +20,7 @@ def registrar(clave, tipo, descripcion, monto, **refs) -> Diferencia:
 def cerrar_obsoletas(prefijo, vigentes) -> int:
     assert prefijo.endswith(":"), "el prefijo debe terminar en ':' para no cerrar claves de otros ids"
     obsoletas = Diferencia.objects.filter(
-        clave__startswith=prefijo, estado__in=["PENDIENTE", "RECLAMADA"]).exclude(clave__in=vigentes)
+        clave__startswith=prefijo, estado="PENDIENTE").exclude(clave__in=vigentes)
     return obsoletas.update(estado="RESUELTA", nota=NOTA_AUTO)
 
 

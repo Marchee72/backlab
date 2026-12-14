@@ -11,11 +11,11 @@ from cobranza.cargas import cargar_factura, cargar_recibos
 from cobranza.models import Factura, Prestacion
 from core.exportar import respuesta_xlsx
 from metricas.calculos import (
-    filas, matriz, perdidas, por_analisis, por_obra_social, por_quien_atendio, resumen)
+    filas, matriz, perdidas, por_analisis, por_obra_social, resumen)
 from pacientes.models import PacientePresentado, Presentacion
 from precios.models import ObraSocial
 from precios.turner import costo_turner, costos_turner
-from tests.conftest import leer_asset, subir_bytes
+from tests.conftest import leer_asset, marcar_propio, subir_bytes
 
 D = Decimal
 OCT = (date(2026, 10, 1), date(2026, 10, 31))
@@ -97,22 +97,6 @@ def test_margen_none_con_facturado_cero_y_costo_none(db_octubre):
     assert _margen(D("5"), D("0")) is None and _margen(None, D("5")) is None
 
 
-def test_por_quien_atendio_sin_n_mas_1(db_octubre, django_assert_max_num_queries):
-    pres = Presentacion.objects.create(fecha=date(2026, 10, 20))
-    os_ = ObraSocial.objects.get(grupo="PAMI")
-    f = Factura.objects.get(obra_social=os_)
-    orden = f.prestaciones.first().orden
-    for i in range(30):
-        PacientePresentado.objects.create(
-            presentacion=pres, obra_social=os_, nombre=f"SECRETO{i}", autorizacion=orden if i == 0 else f"9{i}",
-            atendio="YACO" if i % 2 else "CANDE")
-    with django_assert_max_num_queries(10):
-        r = {x.atendio: x for x in por_quien_atendio(*OCT)}
-    assert r["CANDE"].pacientes == 15 and r["YACO"].pacientes == 15
-    assert r["CANDE"].liquidado > 0 and r["YACO"].liquidado == 0
-    assert not hasattr(r["YACO"], "nombre")
-
-
 def _filas_xlsx(client, nombre, **params):
     x = client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10", "formato": "xlsx", **params})
     assert x["Content-Type"] == XLSX, nombre
@@ -125,8 +109,8 @@ def test_pantallas_y_xlsx(admin_client, db_octubre):
     PacientePresentado.objects.create(presentacion=pres, obra_social=ObraSocial.objects.get(grupo="PAMI"), nombre="SECRETO", atendio="YACO")
     fs = filas(*OCT)
     esperado = {
-        "resumen": 13, "analisis": len(por_analisis(fs)), "obra_social": len(por_obra_social(fs, OCT)),
-        "matriz": len(matriz(fs)[1]), "perdidas": len(perdidas(fs)[0]), "prestaciones": len(fs), "atendio": 1}
+        "resumen": 15, "analisis": len(por_analisis(fs)), "obra_social": len(por_obra_social(fs, OCT)),
+        "matriz": len(matriz(fs)[1]), "perdidas": len(perdidas(fs)[0]), "prestaciones": len(fs)}
     for nombre, n in esperado.items():
         assert admin_client.get(reverse(f"metricas:{nombre}"), {"mes": "2026-10"}).status_code == 200, nombre
         x, filas_x = _filas_xlsx(admin_client, nombre)
@@ -134,8 +118,6 @@ def test_pantallas_y_xlsx(admin_client, db_octubre):
         assert b"SECRETO" not in x.content
     html = admin_client.get(reverse("metricas:analisis"), {"mes": "2026-10"}).content.decode()
     assert "≈" in html
-    html = admin_client.get(reverse("metricas:atendio"), {"mes": "2026-10"}).content.decode()
-    assert "fecha de presentación" in html
 
 
 def test_perdidas_exporta_las_dos_tablas(admin_client, db_octubre):
@@ -228,3 +210,106 @@ def test_periodo_por_defecto_es_ultimo_mes_no_historico(admin_client, os_prueba)
 
 def test_nav_apunta_a_metricas(admin_client, db):
     assert f'href="{reverse("metricas:resumen")}"' in admin_client.get(reverse("inicio")).content.decode()
+
+
+def test_propio_no_cuenta_como_sin_costo(os_prueba):
+    _fac(os_prueba, "P1", "300", ["100", "200"])
+    marcar_propio("0005")
+    fs = filas(*OCT)
+    assert all(f.tipo_costo == "PROPIO" and f.costo is None and f.ganancia is None for f in fs)
+    r = resumen(fs)
+    assert (r.propios, r.facturado_propios, r.sin_costo, r.facturado_sin_costo) == (2, D("300"), 0, 0)
+    assert por_analisis(fs)[0].resultado == "PROPIO"
+    [o] = por_obra_social(fs, OCT)
+    assert (o.facturado_propios, o.facturado_sin_costo) == (D("300"), 0)
+
+
+def test_propio_derivado_usa_costo_de_derivacion(os_prueba):
+    from precios.models import CostoDerivacion
+    f = _fac(os_prueba, "P1", "100", ["100"])
+    r = marcar_propio("0005")
+    CostoDerivacion.objects.create(relacion=r, importe=D("30"), desde=date(2026, 1, 1))
+    f.prestaciones.update(derivada=True)
+    [fila] = filas(*OCT)
+    assert (fila.tipo_costo, fila.costo, fila.ganancia) == ("ESTIMADO", D("30"), D("70"))
+
+
+def test_propio_derivado_sin_costo_es_sin_costo(os_prueba):
+    from precios.models import NomencladorTurner
+    NomencladorTurner.objects.all().delete()
+    f = _fac(os_prueba, "P1", "100", ["100"])
+    marcar_propio("0005")
+    f.prestaciones.update(derivada=True)
+    r = resumen(filas(*OCT))
+    assert (r.sin_costo, r.propios) == (1, 0)
+
+
+def test_pantallas_muestran_propios(admin_client, os_prueba):
+    _fac(os_prueba, "P1", "300", ["100", "200"])
+    marcar_propio("0005")
+    html = admin_client.get(reverse("metricas:resumen"), {"mes": "2026-10"}).content.decode()
+    assert "2 propios" in html and "Facturado propios" in html
+    assert "Fact. propios" in admin_client.get(reverse("metricas:obra_social"), {"mes": "2026-10"}).content.decode()
+    _, filas_x = _filas_xlsx(admin_client, "resumen")
+    assert ["Facturado propios", 300] in filas_x
+
+
+def test_ordenes_y_pacientes_por_obra_social(os_prueba):
+    f = _fac(os_prueba, "P1", "300", [])
+    for i, (orden, afiliado, imp) in enumerate((("A", "1", "100"), ("A", "1", "50"), ("B", "2", "150")), 1):
+        Prestacion.objects.create(factura=f, renglon=i, fecha=f.periodo, orden=orden, afiliado=afiliado, codigo="0005",
+                                  descripcion="X", importe=D(imp))
+    [o] = por_obra_social(filas(*OCT), OCT)
+    assert (o.ordenes, o.pacientes, o.por_orden) == (2, 2, D("150"))
+
+
+def test_obra_social_sin_renglones_no_divide(os_prueba):
+    _fac(os_prueba, "P1", "300", [])
+    [o] = por_obra_social(filas(*OCT), OCT)
+    assert (o.ordenes, o.pacientes, o.por_orden) == (0, 0, None)
+
+
+def test_pantalla_obra_social_con_ordenes(admin_client, os_prueba):
+    _fac(os_prueba, "P1", "300", ["100", "200"])
+    html = admin_client.get(reverse("metricas:obra_social"), {"mes": "2026-10"}).content.decode()
+    assert "Órdenes" in html and "Pacientes" in html and "$ por orden" in html
+    _, filas_x = _filas_xlsx(admin_client, "obra_social")
+    assert filas_x[0][2:5] == ["Órdenes", "Pacientes", "$ por orden"]
+
+
+def _cobro(f, tipo, importe, fecha, recibo=True):
+    from cobranza.models import Movimiento, Recibo
+    r = Recibo.objects.get_or_create(fecha=fecha, profesional_codigo="P", defaults=dict(
+        numero=f"R{fecha:%m%d}", profesional_nombre="X", subtotal=0, total_retenciones=0, neto=0))[0] if recibo else None
+    return Movimiento.objects.create(factura=f, remito=f.numero, profesional_codigo="P", tipo=tipo, fecha=fecha,
+                                     importe=D(importe), recibo=r)
+
+
+def test_cobrado_posterior(os_prueba):
+    from metricas.calculos import cobrado_posterior
+    f = _fac(os_prueba, "P1", "101", ["101"])
+    _cobro(f, "PAGO", "95", date(2026, 11, 15)); _cobro(f, "REAJUSTE", "5", date(2027, 2, 10))
+    _cobro(f, "PAGO", "1", date(2026, 10, 20)); _cobro(f, "DEBITO", "3", date(2026, 12, 1))
+    assert cobrado_posterior({f.pk}, date(2026, 10, 31)) == [(date(2026, 11, 15), D("95")), (date(2027, 2, 10), D("5"))]
+
+
+def test_cobrado_posterior_ajuste_manual(os_prueba):
+    from metricas.calculos import cobrado_posterior
+    f = _fac(os_prueba, "P1", "100", ["100"])
+    _cobro(f, "AJUSTE", "7", date(2026, 12, 1), recibo=False)
+    _cobro(f, "PAGO", "93", date(2026, 11, 15))
+    assert cobrado_posterior({f.pk}, date(2026, 10, 31)) == [(date(2026, 11, 15), D("93")), (None, D("7"))]
+
+
+def test_resumen_muestra_cobrado_posterior(admin_client, os_prueba):
+    f = _fac(os_prueba, "P1", "100", ["100"])
+    _cobro(f, "PAGO", "95", date(2026, 11, 15)); _cobro(f, "AJUSTE", "5", date(2026, 12, 1), recibo=False)
+    html = admin_client.get(reverse("metricas:resumen"), {"mes": "2026-10"}).content.decode()
+    assert "Incluye $ 100,00 cobrados en meses posteriores" in html and "15/11/2026" in html and "ajuste manual" in html
+
+
+def test_marcar_propio_no_cambia_meses_anteriores(os_prueba):
+    _fac(os_prueba, "P1", "100", ["100"])  # renglones de octubre
+    marcar_propio("0005", date(2026, 11, 1))
+    [fila] = filas(*OCT)
+    assert fila.tipo_costo != "PROPIO" and fila.costo is not None

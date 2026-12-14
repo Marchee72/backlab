@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="gama" content="{{ laboratorio.gama }}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titulo %}Inicio{% endblock %} · backlab · {{ laboratorio.nombre }}</title>
 <link rel="preload" href="{% static 'core/fonts/HankenGrotesk-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
@@ -16,6 +17,7 @@
 <script src="{% static 'core/un-envio.js' %}"></script>
 <script src="{% static 'core/volver.js' %}"></script>
 <script src="{% static 'core/formularios.js' %}"></script>
+<script src="{% static 'core/ventanas.js' %}"></script>
 <script src="{% static 'core/tablas.js' %}"></script>
 {% block scripts %}{% endblock %}
 <span id="listo" hidden></span>

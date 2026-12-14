@@ -49,24 +49,18 @@ def test_reemplazo_conserva_movimientos_y_estados(subir):
     from cobranza.cargas import cargar_recibos
     f = cargar_factura(subir(IAPOS))
     cargar_recibos(subir("recibos/RECIBOS301126-160.pdf"))
-    d = f.diferencias.get(tipo="PRECIO"); d.estado = "RECLAMADA"; d.save()
+    d = f.diferencias.get(tipo="PRECIO"); d.estado = "DESCARTADA"; d.save()
     f2 = cargar_factura(subir(IAPOS), reemplazar=True)
     assert f2.id == f.id and f2.movimientos.count() == 1
-    assert f2.diferencias.get(tipo="PRECIO").estado == "RECLAMADA"
+    assert f2.diferencias.get(tipo="PRECIO").estado == "DESCARTADA"
 
 
 def test_reemplazo_conserva_id_y_estados(subir):
     f = cargar_factura(subir(IAPOS))
-    d = f.diferencias.get(tipo="PRECIO"); d.estado = "RECLAMADA"; d.save()
+    d = f.diferencias.get(tipo="PRECIO"); d.estado = "DESCARTADA"; d.save()
     f2 = cargar_factura(subir(IAPOS), reemplazar=True)
     assert f2.id == f.id and f2.prestaciones.count() == 21
-    assert f2.diferencias.get(tipo="PRECIO").estado == "RECLAMADA"
-
-
-def test_fecha_limite_reclamo(subir, settings):
-    f = cargar_factura(subir(IAPOS))
-    d = f.diferencias.get(tipo="PRECIO")
-    assert d.fecha_limite_reclamo == f.fecha_recepcion + timedelta(days=settings.BACKLAB_DIAS_RECLAMO)
+    assert f2.diferencias.get(tipo="PRECIO").estado == "DESCARTADA"
 
 
 def test_archivo_invalido_no_guarda_nada(db):
@@ -191,3 +185,17 @@ def test_txt_reemplaza_no_historica_conserva_recepcion(subir):
     f = cargar_factura(subir(FEDERADA), reemplazar=True)
     f.refresh_from_db()
     assert f.fecha_recepcion == date(2026, 11, 2)
+
+
+def test_reemplazar_factura_conserva_derivada(subir):
+    f = cargar_factura(subir(IAPOS))
+    f.prestaciones.filter(renglon=1).update(derivada=True)
+    f2 = cargar_factura(subir(IAPOS), reemplazar=True)
+    assert list(f2.prestaciones.filter(derivada=True).values_list("renglon", flat=True)) == [1]
+
+
+def test_reemplazar_no_conserva_derivada_si_cambio_el_codigo(subir):
+    f = cargar_factura(subir(IAPOS))
+    f.prestaciones.filter(renglon=1).update(derivada=True, codigo="9999")  # la factura nueva trae otro código en ese renglón
+    f2 = cargar_factura(subir(IAPOS), reemplazar=True)
+    assert not f2.prestaciones.filter(derivada=True).exists()

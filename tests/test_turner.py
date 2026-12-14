@@ -11,7 +11,7 @@ from django.urls import reverse
 from core.errores import ArchivoInvalido
 from core.models import ArchivoSubido
 from precios.lectores.turner_pdf import leer_turner_pdf
-from precios.models import ItemTurner, NomencladorTurner, RelacionTurner
+from precios.models import CostoDerivacion, ItemTurner, NomencladorTurner, RelacionTurner
 from precios.turner import Costo, costo_turner
 
 from tests.conftest import leer_asset
@@ -144,9 +144,21 @@ def test_relacion_manual_pisa_nbu(db):
     assert costo_turner("0005", date(2026, 12, 10)) == Costo(Decimal("21614"), "MANUAL", "ABASE", False)
 
 
-def test_relacion_estimada(db):
-    RelacionTurner.objects.create(codigo_factura="0475", costo_estimado=Decimal("999"))
-    assert costo_turner("0475", date(2026, 12, 10)) == Costo(Decimal("999"), "ESTIMADO", "", False)
+def test_costo_manual_con_vigencia(db):
+    sin_manual = costo_turner("0475", date(2025, 12, 31))
+    r = RelacionTurner.objects.create(codigo_factura="0475")
+    CostoDerivacion.objects.create(relacion=r, importe=Decimal("999"), desde=date(2026, 1, 1))
+    CostoDerivacion.objects.create(relacion=r, importe=Decimal("1200"), desde=date(2027, 1, 1))
+    assert costo_turner("0475", date(2026, 12, 31)) == Costo(Decimal("999"), "ESTIMADO", "", False)
+    assert costo_turner("0475", date(2027, 1, 1)).importe == Decimal("1200")
+    assert costo_turner("0475", date(2025, 12, 31)) == sin_manual != Costo(None, "SIN_COSTO", "", False)  # antes del primero: cadena normal
+
+
+def test_costo_manual_sin_nomenclador(db):
+    NomencladorTurner.objects.all().delete()
+    r = RelacionTurner.objects.create(codigo_factura="0475")
+    CostoDerivacion.objects.create(relacion=r, importe=Decimal("999"), desde=date(2026, 1, 1))
+    assert costo_turner("0475", date(2026, 12, 31)).importe == Decimal("999")
 
 
 def test_acto_bioquimico_sin_costo(db):
@@ -160,7 +172,7 @@ def test_sin_ningun_nomenclador_es_sin_costo(db):
 
 def test_perfil_lipidico_inicial(db):
     r = RelacionTurner.objects.get(codigo_factura="8298")
-    assert r.componentes == "C,HDL,LDL,TGL" and r.costo_estimado is None
+    assert r.componentes == "C,HDL,LDL,TGL" and not r.costos.exists()
     assert r.nota == "estimado: suma de componentes"
     assert costo_turner("8298", date(2026, 12, 10)) == Costo(Decimal("739") + 1017 + 1167 + 1029, "ESTIMADO", "", False)
 
@@ -184,7 +196,7 @@ def test_estimado_con_componente_ausente_es_none(db):
 
 
 def test_costo_estimado_manual_pisa_los_componentes(db):
-    RelacionTurner.objects.filter(codigo_factura="8298").update(costo_estimado=Decimal("5"))
+    CostoDerivacion.objects.create(relacion=RelacionTurner.objects.get(codigo_factura="8298"), importe=Decimal("5"), desde=date(2026, 1, 1))
     assert costo_turner("8298", date(2026, 12, 10)) == Costo(Decimal("5"), "ESTIMADO", "", False)
 
 
@@ -303,3 +315,13 @@ def test_confirmar_crea_la_version_y_es_idempotente(cliente, anterior):
 def test_confirmar_archivo_inexistente(cliente):
     r = cliente.post(reverse("precios:confirmar_turner"), {"archivo": 999999}, follow=True)
     assert r.status_code == 200 and NomencladorTurner.objects.count() == 1
+
+
+def test_propio_con_vigencia(db):
+    from precios.turner import es_propio, tipos_propio
+    from tests.conftest import marcar_propio
+    marcar_propio("0475", date(2026, 11, 1))
+    marcar_propio("0475", date(2027, 1, 1), propio=False)  # vuelve a derivarse
+    t = tipos_propio()
+    assert [es_propio(t, "0475", d) for d in (date(2026, 10, 31), date(2026, 11, 1), date(2027, 1, 1))] == [False, True, False]
+    assert es_propio(t, "0005", date(2026, 11, 1)) is False  # sin configurar: derivado

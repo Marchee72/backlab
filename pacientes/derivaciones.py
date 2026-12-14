@@ -1,6 +1,5 @@
 import re
 import unicodedata
-from datetime import timedelta
 
 from django.conf import settings
 
@@ -38,7 +37,6 @@ def buscar_pacientes(q: str) -> list[PacientePresentado]:
 
 def controlar_derivacion(d) -> None:
     """Registra o cierra las diferencias de una derivación. Llamar al guardar (alta o cambio)."""
-    limite = d.fecha + timedelta(days=settings.BACKLAB_DIAS_RECLAMO)
     clave = f"DERIV:{d.id}:"
     if d.laboratorio == "TURNER" and d.codigo_turner:
         n, aprox = nomenclador_vigente(d.fecha)
@@ -47,20 +45,19 @@ def controlar_derivacion(d) -> None:
         if item is None:
             registrar(clave, "DERIVACION_PRECIO",
                       f"Derivación {d.documento}: el código {d.codigo_turner} no está en el nomenclador vigente{nota}.",
-                      None, derivacion=d, fecha_limite_reclamo=limite)
+                      None, derivacion=d)
         else:
             monto = d.importe_sin_iva - item.precio
             if abs(monto) > settings.BACKLAB_TOLERANCIA:
                 registrar(clave, "DERIVACION_PRECIO",
                           f"Derivación {d.documento}: se pagó {pesos(d.importe_sin_iva)} sin IVA y el nomenclador dice {pesos(item.precio)}{nota}.",
-                          monto, derivacion=d, fecha_limite_reclamo=limite)
+                          monto, derivacion=d)
             else:
                 cerrar_obsoletas(f"DERIV:{d.id}:", set())
     else:
         cerrar_obsoletas(f"DERIV:{d.id}:", set())
     if d.paciente_id is None:
         registrar(f"DERIVSINPAC:{d.id}:", "DERIVACION_SIN_PACIENTE",
-                  f"Derivación {d.documento} sin paciente asignado.", d.importe_sin_iva,
-                  derivacion=d, fecha_limite_reclamo=limite)
+                  f"Derivación {d.documento} sin paciente asignado.", d.importe_sin_iva, derivacion=d)
     else:
         cerrar_obsoletas(f"DERIVSINPAC:{d.id}:", set())

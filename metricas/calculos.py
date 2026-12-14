@@ -5,22 +5,21 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 import calendar
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Q
 from django.utils import timezone
 
 from cobranza.estados import COBRO, estado_de
-from cobranza.models import Factura, Prestacion
+from cobranza.models import Factura, Movimiento, Prestacion
 from control.models import Diferencia
 from core.utiles import mes as _mes
-from pacientes.cruce import construir_indice, cruzar
-from pacientes.models import PacientePresentado
 from precios.models import ObraSocial
 from precios.servicios import valor_ub
-from precios.turner import costos_turner
+from precios.turner import Costo, costos_turner, es_propio as _propio_a, tipos_propio
 
 CERO = Decimal(0)
+SIN_COSTO_PROPIO = Costo(None, "PROPIO", "", False)  # lo hace el laboratorio: todavía no se carga su costo
 
 
 
@@ -58,6 +57,8 @@ class FilaPrestacion:
     margen: Decimal | None
     factura_id: int = 0
     codigo_turner: str = ""
+    orden: str = ""
+    afiliado: str = ""
 
 
 def _margen(ganancia, facturado):
@@ -72,15 +73,17 @@ def filas(desde: date, hasta: date) -> list[FilaPrestacion]:
     qs = (Prestacion.objects.filter(factura__periodo__gte=desde, factura__periodo__lte=hasta, factura__historica=False)
           .select_related("factura__obra_social").order_by("factura__periodo", "factura__numero", "renglon"))
     prs = list(qs)
-    costos = costos_turner({(p.codigo, p.fecha) for p in prs})
+    tipos = tipos_propio()
+    es_propio = {p.pk: _propio_a(tipos, p.codigo, p.fecha) and not p.derivada for p in prs}
+    costos = costos_turner({(p.codigo, p.fecha) for p in prs if not es_propio[p.pk]})
     out = []
     for p in prs:
-        c = costos[(p.codigo, p.fecha)]
+        c = SIN_COSTO_PROPIO if es_propio[p.pk] else costos[(p.codigo, p.fecha)]
         ganancia = None if c.importe is None else p.importe - c.importe
         out.append(FilaPrestacion(
             p.pk, p.factura.numero, p.factura.obra_social.grupo, p.fecha, p.codigo, p.descripcion, p.importe,
             p.importe_esperado, c.importe, c.tipo, c.aproximado and c.importe is not None, ganancia,
-            _margen(ganancia, p.importe), p.factura_id, c.codigo_turner))
+            _margen(ganancia, p.importe), p.factura_id, c.codigo_turner, p.orden, p.afiliado))
     return out
 
 
@@ -103,11 +106,18 @@ class Resumen:
     saldo_pendiente: Decimal
     diferencias_pendientes: int
     aproximado: bool
+    propios: int = 0
+    facturado_propios: Decimal = CERO
+
+
+def _es_propio(f) -> bool:
+    return f.tipo_costo == "PROPIO"
 
 
 def resumen(fs) -> Resumen:
     con = [f for f in fs if f.ganancia is not None]
-    sin = [f for f in fs if f.ganancia is None]
+    sin = [f for f in fs if f.ganancia is None and not _es_propio(f)]
+    propios = [f for f in fs if _es_propio(f)]
     fact_con = _suma(f.facturado for f in con)
     ganancia = _suma(f.ganancia for f in con)
     ids = {f.factura_id for f in fs}
@@ -118,7 +128,17 @@ def resumen(fs) -> Resumen:
         _suma(f.costo for f in con), ganancia, _margen(ganancia, fact_con), len(perdidas(fs)[0]),
         _suma(e.cobrado for e in estados), _suma(e.saldo for e in estados if e.saldo > 0),
         Diferencia.objects.filter(factura_id__in=ids, estado="PENDIENTE").count(),
-        any(f.aproximado for f in con))
+        any(f.aproximado for f in con), len(propios), _suma(f.facturado for f in propios))
+
+
+def cobrado_posterior(facturas_ids: set[int], hasta: date) -> list[tuple[date | None, Decimal]]:
+    """Cobros de esas facturas con fecha posterior a `hasta`, por fecha del recibo (None: ajuste manual sin recibo).
+    Ordenados por fecha, los manuales al final."""
+    por_recibo = defaultdict(Decimal)
+    for fecha, importe in Movimiento.objects.filter(
+            factura_id__in=facturas_ids, tipo__in=COBRO, fecha__gt=hasta).values_list("recibo__fecha", "importe"):
+        por_recibo[fecha] += importe
+    return sorted(por_recibo.items(), key=lambda x: (x[0] is None, x[0] or date.min))
 
 
 @dataclass
@@ -156,7 +176,7 @@ def por_analisis(fs) -> list[FilaAnalisis]:
             costo / len(con) if con else None, len(g), total, total / len(g), costo, ganancia,
             ganancia / len(con) if con else None, _margen(ganancia, fact_con),
             sum(1 for f in con if f.ganancia < 0),
-            "SIN COSTO" if not con else "PIERDE" if ganancia < 0 else "GANA", any(f.aproximado for f in con)))
+            ("PROPIO" if all(_es_propio(f) for f in g) else "SIN COSTO") if not con else "PIERDE" if ganancia < 0 else "GANA", any(f.aproximado for f in con)))
     return sorted(out, key=lambda a: a.codigo)
 
 
@@ -178,6 +198,13 @@ class FilaOS:
     aproximado: bool
     facturas_con_diferencia: str = ""  # números de las facturas cuyo control no da cero
     valor_ub: Decimal | None = None  # solo en `ranking_obras_sociales`
+    facturado_propios: Decimal = CERO
+    ordenes: int = 0
+    pacientes: int = 0
+
+    @property
+    def por_orden(self) -> Decimal | None:
+        return (self.total_facturado / self.ordenes).quantize(Decimal("0.01"), ROUND_HALF_UP) if self.ordenes else None
 
 
 def por_obra_social(fs, periodo: tuple[date, date]) -> list[FilaOS]:
@@ -205,8 +232,10 @@ def por_obra_social(fs, periodo: tuple[date, date]) -> list[FilaOS]:
             grupo, ", ".join(sorted(fac.numero for fac in por_grupo[grupo])), len(g), len(con), total, fact_con,
             _suma(f.costo for f in con), ganancia, _margen(ganancia, fact_con),
             sum(1 for f in con if f.ganancia < 0), _suma(f.ganancia for f in con if f.ganancia < 0),
-            total - fact_con, _suma(abs(d) for d in difs.values()), any(f.aproximado for f in con),
-            ", ".join(n for n, d in sorted(difs.items()) if d != 0)))
+            total - fact_con - _suma(f.facturado for f in g if _es_propio(f)), _suma(abs(d) for d in difs.values()),
+            any(f.aproximado for f in con), ", ".join(n for n, d in sorted(difs.items()) if d != 0),
+            facturado_propios=_suma(f.facturado for f in g if _es_propio(f)),
+            ordenes=len({f.orden for f in g}), pacientes=len({f.afiliado for f in g})))
     return out
 
 
@@ -231,30 +260,6 @@ def perdidas(fs):
     """(análisis con resultado total negativo, de mayor a menor pérdida; prestaciones individuales con pérdida)."""
     analisis = sorted((a for a in por_analisis(fs) if a.resultado == "PIERDE"), key=lambda a: a.ganancia_total)
     return analisis, sorted((f for f in fs if f.ganancia is not None and f.ganancia < 0), key=lambda f: f.ganancia)
-
-
-@dataclass
-class FilaAtendio:
-    atendio: str  # "YACO" | "CANDE" | ""
-    pacientes: int
-    liquidado: Decimal
-
-    @property
-    def etiqueta(self):
-        return dict(PacientePresentado.ATENDIO).get(self.atendio, "Sin indicar")
-
-
-def por_quien_atendio(desde: date, hasta: date) -> list[FilaAtendio]:
-    """Pacientes de las presentaciones con fecha en [desde, hasta], por quién atendió, con lo liquidado en el cruce."""
-    pacientes = list(PacientePresentado.objects.filter(presentacion__fecha__gte=desde, presentacion__fecha__lte=hasta)
-                     .select_related("obra_social"))
-    indice = construir_indice(pacientes)
-    cuenta, liquidado = defaultdict(int), defaultdict(Decimal)
-    for p in pacientes:
-        k = p.atendio or ""
-        cuenta[k] += 1
-        liquidado[k] += cruzar(p, indice).liquidado
-    return [FilaAtendio(k, cuenta[k], liquidado[k]) for k in ("YACO", "CANDE", "") if cuenta[k]]
 
 
 def celdas_aproximadas(fs) -> set:

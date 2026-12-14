@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
@@ -99,15 +98,17 @@ def cargar_factura(archivo, reemplazar: bool = False) -> Factura:
         for k, v in campos.items():
             setattr(existente, k, v)
         existente.save()
+        marcadas = set(existente.prestaciones.filter(derivada=True).values_list("renglon", "codigo"))
         existente.prestaciones.all().delete()
         factura = existente
     else:
+        marcadas = set()
         factura = Factura.objects.create(
             numero=leida.numero, profesional_codigo=leida.profesional_codigo,
             fecha_recepcion=timezone.localdate(), **campos)
     Prestacion.objects.bulk_create(
         Prestacion(factura=factura, renglon=i, fecha=r.fecha, orden=r.orden, afiliado=r.afiliado,
-                   codigo=r.codigo, descripcion=r.descripcion, importe=r.importe)
+                   codigo=r.codigo, descripcion=r.descripcion, importe=r.importe, derivada=(i, r.codigo) in marcadas)
         for i, r in enumerate(leida.renglones, 1))
     recalcular_factura(factura)
     vincular_movimientos_pendientes(factura)
@@ -116,12 +117,11 @@ def cargar_factura(archivo, reemplazar: bool = False) -> Factura:
 
 def recalcular_factura(factura: Factura) -> None:
     prestaciones = list(factura.prestaciones.all())
-    limite = factura.fecha_recepcion + timedelta(days=settings.BACKLAB_DIAS_RECLAMO)
     vigentes = set()
 
     def reg(clave, tipo, descripcion, monto, **refs):
         vigentes.add(clave)
-        registrar(clave, tipo, descripcion, monto, factura=factura, fecha_limite_reclamo=limite, **refs)
+        registrar(clave, tipo, descripcion, monto, factura=factura, **refs)
 
     for p, (ub, esperado, valor) in zip(prestaciones, _esperados(factura.obra_social, prestaciones)):
         p.ub_esperada, p.importe_esperado = ub, esperado
@@ -203,8 +203,7 @@ def _guardar_excepcion(os_, p, desde, factura, datos, usuario):
 def marcar_error_ctb(diferencia: Diferencia, nota: str) -> None:
     if not nota or not nota.strip():
         raise ValueError("La nota es obligatoria")
-    if diferencia.estado != "RECLAMADA":  # una reclamada no vuelve a pendiente
-        diferencia.estado = "PENDIENTE"
+    diferencia.estado = "PENDIENTE"
     diferencia.nota = f"Error del CTB: {nota.strip()}"
     diferencia.save(update_fields=["estado", "nota"])
 
@@ -295,14 +294,12 @@ def cargar_recibos(archivo, reemplazar: bool = False) -> list[Recibo]:
 
 def controlar_recibo(recibo: Recibo) -> None:
     """PCT, REMITO, DED y NETO del recibo. Las claves usan el id del recibo y el renglón, no el del movimiento,
-    para que los estados sobrevivan a un reemplazo (que recrea los movimientos). El plazo de reclamo corre desde
-    la fecha del recibo."""
+    para que los estados sobrevivan a un reemplazo (que recrea los movimientos)."""
     vigentes = set()
-    limite = recibo.fecha + timedelta(days=settings.BACKLAB_DIAS_RECLAMO)
 
     def reg(clave, tipo, descripcion, monto, **refs):
         vigentes.add(clave)
-        registrar(clave, tipo, descripcion, monto, recibo=recibo, fecha_limite_reclamo=limite, **refs)
+        registrar(clave, tipo, descripcion, monto, recibo=recibo, **refs)
 
     for i, m in enumerate(recibo.movimientos.select_related("factura").order_by("id")):
         f = m.factura

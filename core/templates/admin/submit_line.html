@@ -1,0 +1,7 @@
+{% extends "admin/submit_line.html" %}
+{% load i18n admin_urls %}
+{% block submit-row %}{{ block.super }}
+{% if is_popup and change and has_delete_permission and original %}
+    <a href="{% url opts|admin_urlname:'delete' original.pk|admin_urlquote %}?_popup=1" class="deletelink">{% translate "Delete" %}</a>
+{% endif %}
+{% endblock %}

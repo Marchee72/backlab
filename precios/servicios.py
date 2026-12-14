@@ -1,6 +1,6 @@
 from decimal import ROUND_HALF_UP, Decimal
 
-from .models import ExcepcionUB, PracticaNBU, ValorUB
+from .models import ExcepcionUB, PracticaNBU, ValorUB, VersionNBUObraSocial
 
 
 def _excepcion_vigente(os, codigo_nbu, fecha, **filtros):
@@ -12,9 +12,19 @@ def _excepcion_vigente(os, codigo_nbu, fecha, **filtros):
     )
 
 
-def versiones_nbu(os):
-    """Versión NBU de la obra social y sus `base`, la más cercana primero (corta ciclos)."""
-    version, vistas = os.version_nbu, set()
+def _vigencias(os):
+    """[(desde, versión)] de la obra social, la más nueva primero. Se lee una vez por instancia: una carga de factura
+    consulta cientos de renglones. ponytail: una instancia de vida larga no ve vigencias cargadas después."""
+    if not hasattr(os, '_vigencias_nbu'):
+        os._vigencias_nbu = [(v.desde, v.version) for v in VersionNBUObraSocial.objects.filter(
+            obra_social=os).select_related('version').order_by('-desde')]
+    return os._vigencias_nbu
+
+
+def versiones_nbu(os, fecha):
+    """Versión NBU vigente a `fecha` (o la inicial de la obra social) y sus `base`, la más cercana primero (corta ciclos)."""
+    vigente = next((v for desde, v in _vigencias(os) if desde <= fecha), None)
+    version, vistas = vigente or os.version_nbu, set()
     while version and version.pk not in vistas:
         vistas.add(version.pk)
         yield version
@@ -25,7 +35,7 @@ def ub_de(os, codigo_nbu, fecha):
     exc = _excepcion_vigente(os, codigo_nbu, fecha, ub__isnull=False)
     if exc:
         return exc.ub
-    for version in versiones_nbu(os):
+    for version in versiones_nbu(os, fecha):
         ub = PracticaNBU.objects.filter(version=version, codigo=codigo_nbu).values_list('ub', flat=True).first()
         if ub is not None:
             return ub

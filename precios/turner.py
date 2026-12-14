@@ -1,4 +1,5 @@
 import re
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -8,7 +9,7 @@ from django.db import transaction
 from core.models import ArchivoSubido
 
 from .lectores.turner_pdf import leer_turner_pdf
-from .models import ItemTurner, NomencladorTurner, RelacionTurner
+from .models import CostoDerivacion, ItemTurner, NomencladorTurner, RelacionTurner, TipoAnalisis
 
 LIMITE_LISTA = 50
 PERFIL_LIPIDICO = ('C', 'HDL', 'LDL', 'TGL')  # colesterol total, HDL, LDL, triglicéridos
@@ -41,10 +42,15 @@ def _indices(items) -> tuple[dict, dict]:
     return por_codigo, por_nbu
 
 
-def _costo(codigo_factura: str, relacion, n, aproximado: bool, indices) -> Costo:
-    """Lógica única del costo. `indices`: `_indices` de los ítems del nomenclador `n`."""
-    if relacion and not relacion.codigo_turner and relacion.costo_estimado is not None:
-        return Costo(relacion.costo_estimado, 'ESTIMADO', '', False)  # importe cargado a mano
+def _manual_vigente(costos, fecha: date):
+    """Importe del costo manual vigente a `fecha`. `costos`: [(desde, importe)] del más nuevo al más viejo."""
+    return next((importe for desde, importe in costos if desde <= fecha), None)
+
+
+def _costo(codigo_factura: str, relacion, n, aproximado: bool, indices, manual=None) -> Costo:
+    """Lógica única del costo. `indices`: `_indices` de los ítems del nomenclador `n`; `manual`: costo cargado a mano vigente."""
+    if relacion and not relacion.codigo_turner and manual is not None:
+        return Costo(manual, 'ESTIMADO', '', False)
     if n is None:
         return Costo(None, 'SIN_COSTO', '', False)
     por_codigo, por_nbu = indices
@@ -66,12 +72,27 @@ def _validar(codigo_factura: str):
         raise ValueError(f'código de factura inválido: {codigo_factura!r} (se esperan 4 dígitos)')
 
 
+def tipos_propio() -> dict[str, list[tuple[date, bool]]]:
+    """{código de factura: [(desde, propio)]} del más nuevo al más viejo, en una consulta."""
+    tipos = defaultdict(list)
+    for codigo, desde, propio in TipoAnalisis.objects.order_by('-desde').values_list('relacion__codigo_factura', 'desde', 'propio'):
+        tipos[codigo].append((desde, propio))
+    return tipos
+
+
+def es_propio(tipos, codigo_factura: str, fecha: date) -> bool:
+    """Si el laboratorio hacía ese análisis a `fecha` (`tipos`: de `tipos_propio`). Sin configurar: derivado."""
+    return next((propio for desde, propio in tipos.get(codigo_factura, ()) if desde <= fecha), False)
+
+
 def costo_turner(codigo_factura: str, fecha: date) -> Costo:
     """Costo de derivar el código de factura (4 dígitos, ej. "0005") con el nomenclador vigente a `fecha`."""
     _validar(codigo_factura)
     relacion = RelacionTurner.objects.filter(codigo_factura=codigo_factura).first()
     n, aproximado = nomenclador_vigente(fecha)
-    return _costo(codigo_factura, relacion, n, aproximado, _indices(n.items.order_by('orden') if n else []))
+    costos = list(relacion.costos.order_by('-desde').values_list('desde', 'importe')) if relacion else []
+    return _costo(codigo_factura, relacion, n, aproximado, _indices(n.items.order_by('orden') if n else []),
+                  _manual_vigente(costos, fecha))
 
 
 def costos_turner(pares) -> dict:
@@ -80,6 +101,9 @@ def costos_turner(pares) -> dict:
     for codigo, _ in pares:
         _validar(codigo)
     relaciones = {r.codigo_factura: r for r in RelacionTurner.objects.all()}
+    costos = defaultdict(list)  # relacion_id -> [(desde, importe)] del más nuevo al más viejo
+    for rel_id, desde, importe in CostoDerivacion.objects.order_by('-desde').values_list('relacion_id', 'desde', 'importe'):
+        costos[rel_id].append((desde, importe))
     nomencladores = list(NomencladorTurner.objects.all())  # el más nuevo primero, como nomenclador_vigente
 
     def vigente(fecha):
@@ -87,7 +111,10 @@ def costos_turner(pares) -> dict:
         return (n, False) if n else (nomencladores[-1], True) if nomencladores else (None, False)
     vigentes = {f: vigente(f) for f in {f for _, f in pares}}
     indices = {n.pk: _indices(n.items.order_by('orden')) for n in {n.pk: n for n, _ in vigentes.values() if n}.values()}  # una vez por nomenclador
-    return {(c, f): _costo(c, relaciones.get(c), *vigentes[f], indices[vigentes[f][0].pk] if vigentes[f][0] else ({}, {}))
+    def manual(c, f):
+        rel = relaciones.get(c)
+        return _manual_vigente(costos[rel.pk], f) if rel else None
+    return {(c, f): _costo(c, relaciones.get(c), *vigentes[f], indices[vigentes[f][0].pk] if vigentes[f][0] else ({}, {}), manual(c, f))
             for c, f in pares}
 
 

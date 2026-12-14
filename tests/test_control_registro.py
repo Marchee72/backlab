@@ -5,9 +5,9 @@ from control.registro import cerrar_obsoletas, registrar
 
 
 def test_registrar_conserva_estado(db):
-    d = registrar("X:1", "PRECIO", "a", Decimal("10")); d.estado = "RECLAMADA"; d.save()
+    d = registrar("X:1", "PRECIO", "a", Decimal("10")); d.estado = "DESCARTADA"; d.save()
     d2 = registrar("X:1", "PRECIO", "b", Decimal("12"))
-    assert (d2.id, d2.estado, d2.descripcion) == (d.id, "RECLAMADA", "b")
+    assert (d2.id, d2.estado, d2.descripcion) == (d.id, "DESCARTADA", "b")
 
 
 def test_cerrar_obsoletas(db):

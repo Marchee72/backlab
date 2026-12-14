@@ -58,12 +58,11 @@
 </section>
 {% endif %}
 
-<aside class="cargar" aria-labelledby="cargar-titulo">
+<aside class="cargar fijo" aria-labelledby="cargar-titulo">
   <h2 id="cargar-titulo">Cargar</h2>
-  {% with f=cargas.factura r=cargas.recibo d=cargas.derivacion %}
+  {% with f=cargas.factura r=cargas.recibo %}
   <a class="carga-fila" href="{% url 'cobranza:subir' %}" data-abrir="subir-facturas">{% include "core/_icono_subir.html" %}<span><b>Facturas</b><small>{% if f %}última: {{ f.periodo|date:"F Y"|lower }}, recibida el {{ f.fecha_recepcion|date:"d/m" }}{% else %}todavía ninguna{% endif %}</small></span></a>
   <a class="carga-fila" href="{% url 'cobranza:subir_recibo' %}" data-abrir="subir-recibos">{% include "core/_icono_subir.html" %}<span><b>Recibo</b><small>{% if r %}último: {{ r.fecha|date:"d/m/Y" }}{% else %}todavía ninguno{% endif %}</small></span></a>
-  <a class="carga-fila" href="{% url 'pacientes:cargar_derivaciones' %}">{% include "core/_icono_subir.html" %}<span><b>Derivaciones</b><small>{% if d %}última: {{ d.fecha|date:"d/m/Y" }}{% else %}todavía ninguna{% endif %}</small></span></a>
   {% endwith %}
   <nav class="ir-a" aria-labelledby="ir-titulo">
   <h2 id="ir-titulo">Ir a</h2>

@@ -1,16 +1,13 @@
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from cobranza.estados import estado_de
 from cobranza.models import Factura, Prestacion
-from control.models import Diferencia
 from control.registro import cerrar_obsoletas, registrar
 from precios.models import ObraSocial
 
@@ -89,18 +86,15 @@ def cerrar_presentacion(pres) -> int:
     pres.save(update_fields=["cerrada"])
     pacientes = list(pres.pacientes.select_related("obra_social"))
     indice = construir_indice(pacientes)
-    hoy = timezone.localdate()
     faltan = 0
     for p in pacientes:
         clave = f"PACIENTE:{p.id}:"
         c = cruzar(p, indice)
         if c.estado == "NO_ENCONTRADO":
             faltan += 1
-            previo = Diferencia.objects.filter(clave=clave).values_list("fecha_limite_reclamo", flat=True).first()
             registrar(clave, "PACIENTE_NO_ENCONTRADO",
                       f"Paciente presentado sin factura: autorización {p.orden_manual or p.autorizacion} ({p.obra_social.nombre})",
-                      p.total_presentado, paciente=p,
-                      fecha_limite_reclamo=previo or hoy + timedelta(days=settings.BACKLAB_DIAS_RECLAMO))
+                      p.total_presentado, paciente=p)
         elif c.estado in ("ENCONTRADO", "MANUAL"):  # PROBABLE deja la diferencia como está
             cerrar_obsoletas(clave, set())
     return faltan
